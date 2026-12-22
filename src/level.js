@@ -57,7 +57,7 @@ export function makeLevel(seed, biome, type, n = 1) {
 
 // 문 앞에 섰는가. 문 하나의 폭 안에 들어와야 한다
 export const atDoor = (D, p) => Math.abs(p.x - D.x) < 1.4 && p.z - D.z < 2.1;
-export const DWELL = 1; // 모두 문 앞에 선 뒤 넘어가기까지(초)
+export const DWELL = .75; // 모두 문 앞에 선 뒤 넘어가기까지(초)
 // 들어설 때 서는 자리
 export const seat = (L, i, n) => n < 2 ? { x: L.spawn.x, z: L.spawn.z + .6 } : { x: L.spawn.x + (i % 2 ? 1.3 : -1.3), z: L.spawn.z + (i > 1 ? -1.7 : .6) };
 

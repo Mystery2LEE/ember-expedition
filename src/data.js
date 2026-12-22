@@ -1,7 +1,7 @@
 // 게임 수치와 문구. 밸런스는 거의 이 파일만 고치면 된다.
 export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
-export const SPEED = 7.6;
+export const SPEED = 8.8;
 export const PR = 0.55; // 플레이어 반지름
 
 // 공격 모양: cone(부채꼴) / circle(원) / line(직선) / 투사체 proj
@@ -57,9 +57,12 @@ export const HEROES = {
   },
 };
 export const HERO_IDS = Object.keys(HEROES);
+// 전투 속도. swing: 평타 한 번의 길이 배율, cast: 기술 뒤에 묶이는 시간 배율, foe: 적의 이동 배율
+export const PACE = { swing: .84, cast: .8, foe: 1.12 };
+for (const h of HERO_IDS) for (const c of HEROES[h].combo) c.dur *= PACE.swing;
 
 // 구르기는 피하는 데 쓰는 것이지 달리는 방법이 아니다. rec: 구른 뒤 느려지는 시간(이어서 굴러도 걷는 것과 비슷한 속도)
-export const DASH = { dist: 4.4, dur: .24, cd: 2.5, inv: .3, charges: 2, rec: .42 };
+export const DASH = { dist: 4.8, dur: .2, cd: 2.4, inv: .3, charges: 2, rec: .4 };
 // 기본 공격, Q, 구르기를 잇는 연계. edge: 구른 뒤 다음 기본 공격, mark: Q 에 맞은 적의 약점, cut: 기본 공격이 맞을 때마다 줄어드는 Q 대기 시간
 export const LINK = { edge: 1.5, edgeT: 1.4, mark: 1.8, markT: 5, cut: .45 };
 export const GRACE = { hit: .8, enter: 2.4, raise: 2 };
@@ -108,7 +111,7 @@ export const MAXP = 4;
 export const HEAT = { max: 10, open: 3, hp: .14, dmg: .08, em: .2, rules: [
   '기본 난이도입니다', '모든 적의 체력과 피해가 오릅니다', '보통 방에도 정예가 섞여 나옵니다', '적이 더 자주 공격합니다', '방을 정리해도 체력이 저절로 차지 않습니다', '적의 공격 예고가 15% 짧아집니다',
   '보스가 처음부터 2단계로 싸웁니다', '방마다 적이 한 번 더 몰려옵니다', '마지막 불씨가 한 번 줄어듭니다', '적의 공격 예고가 25% 짧아집니다', '보스가 지쳐도 빈틈이 절반으로 줄어듭니다'] };
-export const BASE = { hp: 1.12, dmg: 1.14, budget: 1.06 };
+export const BASE = { hp: 1.12, dmg: 1.14, budget: 1.2 };
 export const PARTY = { budget: [1, 1.4, 1.95, 2.5], hp: [1, 1.4, 1.95, 2.5], boss: [1, 1.8, 3.1, 4.5], dmg: [.88, 1.02, 1.24, 1.42], gold: [1, 1, .76, .62], cap: [34, 34, 40, 46] };
 export const PCOL = ['#fff2d8', '#7af0b8', '#6fb8ff', '#c9a0ff']; // 자리별 이름과 고리 색. 붉은 계열은 적만 쓴다
 export const MINE = 0xffd23d, FOEC = 0xff2038; // 내 고리는 늘 금색, 적과 적의 공격은 늘 붉은색

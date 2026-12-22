@@ -1,0 +1,1 @@
+import {pair} from './pair.mjs';const {b,a}=await pair(8123,'',1);await a.evaluate(()=>{document.querySelector('#opt').click()});await a.waitForTimeout(300);await a.click('[data-k=tl][data-l="0"]');console.log(await a.evaluate(()=>[__g.view.fx.mark,__g.S.save.opt.tl]));await a.screenshot({path:'/tmp/O.png'});console.log(a.errs);await b.close();

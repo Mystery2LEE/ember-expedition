@@ -5,7 +5,7 @@ import { View, TIERS } from './view.js';
 import { UI, KEYS } from './ui.js';
 import { World, inShape, angd, hyp } from './sim.js';
 import { makeLevel, collide, seat, atDoor, DWELL } from './level.js';
-import { HEROES, HERO_IDS, BIOMES, DOORS, ENEMIES, META, DASH, computeStats, ROOMS_PER_BIOME, DOOR_IDS, MAXP, emberGain, LINK, HEAT } from './data.js';
+import { HEROES, HERO_IDS, BIOMES, DOORS, ENEMIES, META, DASH, computeStats, ROOMS_PER_BIOME, DOOR_IDS, MAXP, emberGain, LINK, HEAT, PACE } from './data.js';
 import { SKILLS, skillCd } from './skills.js';
 import { encWorld, decEnemies, decPlayer, EventRing } from './codec.js';
 import { openNet, VER } from './net.js';
@@ -13,7 +13,7 @@ import { initAudio, setVol, music, play } from './audio.js';
 import { glow } from './stage.js';
 const { sin, cos, min, max, PI } = Math; const $ = s => document.querySelector(s); const Q = new URLSearchParams(location.search);
 const KEY = 'ember-expedition-v1';
-const save = Object.assign({ ember: 0, meta: {}, hero: 'knight', nick: '', opt: {}, heat: 0, win: -1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()); save.opt = Object.assign({ m: .8, b: .5, sh: 1, gq: 3, at: 1, ln: 1, ht: 1 }, save.opt); if (!HEROES[save.hero]) save.hero = 'knight';
+const save = Object.assign({ ember: 0, meta: {}, hero: 'knight', nick: '', opt: {}, heat: 0, win: -1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()); save.opt = Object.assign({ m: .8, b: .5, sh: 1, gq: 3, at: 1, ln: 1, ht: 1, tl: 1 }, save.opt); if (!HEROES[save.hero]) save.hero = 'knight';
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 const S = { hero: save.hero, nick: save.nick, save, net: undefined, lobby: null, guests: [], host: null, roster: [], lobbies: [], err: '',
   // 다시 접속해도 같은 사람임을 알아보는 표. 창마다 다르다
@@ -40,8 +40,8 @@ class Ctl {
   constructor(hero) { this.hero = hero; this.x = this.z = 0; this.a = PI; this.vx = this.vz = 0; this.busy = 0; this.step = 0; this.last = 9; this.cd = { rmb: 0, q: 0 }; this.cdm = { rmb: 1, q: 1 }; this.dc = this.dt = 0; this.rec = 0; this.edge = 0; this.mvk = .38; this.force = null; this.inv = 0; this.spin = 0; this.st = computeStats(hero); this.key = ''; this.dc = this.st.dashes; }
   // 고른 기술을 쓴다. 몸의 움직임은 여기서, 피해 계산은 방장이 한다
   cast(n, S, cd, aa, aim, { go, assist, slide }) {
-    buf = null; this.step = 0; this.mvk = .38; const k = n + 1, dist = hyp(aim.x - this.x, aim.z - this.z); if (n < 2) { const b = n ? 'q' : 'rmb'; this.cd[b] = this.cdm[b] = cd; } else { this.ulock = 1; setTimeout(() => { this.ulock = 0; }, 900); }
-    if (S.mv !== 'spin') this.busy = min(S.mv === 'blink' ? .22 : .8, S.dur); if (S.inv) this.inv = max(this.inv, S.inv);
+    buf = null; this.step = 0; this.mvk = .55; const k = n + 1, dist = hyp(aim.x - this.x, aim.z - this.z); if (n < 2) { const b = n ? 'q' : 'rmb'; this.cd[b] = this.cdm[b] = cd; } else { this.ulock = 1; setTimeout(() => { this.ulock = 0; }, 900); }
+    if (S.mv !== 'spin') this.busy = min(S.mv === 'blink' ? .22 : .8, S.dur) * PACE.cast; if (S.inv) this.inv = max(this.inv, S.inv);
     if (S.mv === 'dash') { this.force = { a: aa, v: S.dist / .3, t: .3, lock: 1 }; go(k, 0, aa, aim.x, aim.z); }
     else if (S.mv === 'leap') { const q = slide(aa, min(S.dist, max(1.5, dist))), d = hyp(q.x - this.x, q.z - this.z), a = d > .3 ? Math.atan2(q.x - this.x, q.z - this.z) : aa; this.force = { a, v: d / .42, t: .42, lock: 1, ghost: 1 }; go(k, 0, a, q.x, q.z); }
     else if (S.mv === 'blink') { const q = slide(aa, min(S.dist, max(3, dist))); go(k, 0, aa, q.x, q.z); this.x = q.x; this.z = q.z; }
@@ -63,9 +63,9 @@ class Ctl {
       else if (this.busy <= .06 && this.spin <= 0) {
         const n = b === 'rmb' ? 0 : b === 'q' ? 1 : 2, id = p.sk[n], S = SKILLS[id], ready = S && (n === 2 ? p.ult >= .999 && !this.ulock : this.cd[b] <= 0);
         if (ready) this.cast(n, S, n < 2 ? skillCd(id, p.sl[n], st) : 0, aa, aim, { go, assist, slide }); else if (!S || (n === 2 ? p.ult < .999 : this.cd[b] > .25)) { buf = null; play('no', 1, 200); } } }
-    if (can && (mouse.l || pad.fire) && this.busy <= 0 && this.spin <= 0 && !this.force && !(p.storm > 0)) { if (this.last > .75) this.step = 0; const c = H.combo[this.step % 3], d = c.dur / (st.as * rage), a = c.proj ? aa : assist(c.shape.r + .8); this.busy = d; this.last = -d; go(0, this.step, a, aim.x, aim.z); this.mvk = this.hero === 'mage' ? .72 : this.hero === 'barbarian' ? .52 : .62; /* 공격해도 몸은 저절로 나아가지 않는다. 누르는 쪽으로만 움직인다 */ const wide = this.edge > 0 ? .8 : 0; this.edge = 0; if (G.guest && c.shape) { const s = { ...c.shape, r: c.shape.r + wide, a }; setTimeout(() => G.localHit?.({ ...s, x: this.x, z: this.z }), d * c.hit * 1000); } this.step++; }
+    if (can && (mouse.l || pad.fire) && this.busy <= 0 && this.spin <= 0 && !this.force && !(p.storm > 0)) { if (this.last > .75) this.step = 0; const c = H.combo[this.step % 3], d = c.dur / (st.as * rage), a = c.proj ? aa : assist(c.shape.r + .8); this.busy = d; this.last = -d; go(0, this.step, a, aim.x, aim.z); this.mvk = this.hero === 'mage' ? .85 : this.hero === 'barbarian' ? .7 : .78; /* 공격해도 몸은 저절로 나아가지 않는다. 누르는 쪽으로만 움직인다 */ const wide = this.edge > 0 ? .8 : 0; this.edge = 0; if (G.guest && c.shape) { const s = { ...c.shape, r: c.shape.r + wide, a }; setTimeout(() => G.localHit?.({ ...s, x: this.x, z: this.z }), d * c.hit * 1000); } this.step++; }
     if (this.force) { const f = this.force; f.t -= dt; this.x += sin(f.a) * f.v * dt; this.z += cos(f.a) * f.v * dt; if (f.t <= 0) this.force = null; }
-    else { const sp = st.speed * (this.spin > 0 ? .85 : this.busy > 0 ? this.mvk : this.rec > 0 ? .35 : 1); this.x += mx * sp * dt; this.z += mz * sp * dt; if (this.busy <= 0) { if (this.spin > 0 || (this.hero === 'mage' && can)) this.a = aa; else if (ml > .1) this.a = Math.atan2(mx, mz); } }
+    else { const sp = st.speed * (this.spin > 0 ? .85 : this.busy > 0 ? this.mvk : this.rec > 0 ? .5 : 1); this.x += mx * sp * dt; this.z += mz * sp * dt; if (this.busy <= 0) { if (this.spin > 0 || (this.hero === 'mage' && can)) this.a = aa; else if (ml > .1) this.a = Math.atan2(mx, mz); } }
     if (!this.force) for (const e of G.enemies) { const r = (e.D.r || .6) * .75 + .4, dx = this.x - e.x, dz = this.z - e.z, d = hyp(dx, dz); if (d < r && d > .01) { this.x += dx / d * (r - d) * .5; this.z += dz / d * (r - d) * .5; } }
     const q = collide(G.level, { x: this.x, z: this.z }, .55, G.broken); this.x = q.x; this.z = q.z; const k = 1 / max(dt, .001); this.vx = (this.x - ox) * k; this.vz = (this.z - oz) * k; if (hyp(this.vx, this.vz) > 60) this.vx = this.vz = 0;
   }
@@ -123,8 +123,8 @@ class Game {
 
   frame(dt) {
     this.pickT = max(0, (this.pickT || 0) - dt); this.roomT += dt; if (view.fade > 0) view.fade = max(0, view.fade - dt * 2.2); if (this.co && !this.ended) { const now = performance.now(); let q = 0; if (this.guest) { q = now - this.lastMsg; if (q > 15000) return lost(); } else this.mates.forEach((M, i) => { if (i === this.me || this.players[i].gone) return; const v = now - M.at; if (v > 15000) drop(i); else q = max(q, v); }); if (q > 3000 && !this.warn) { this.warn = 1; ui.toast('연결이 불안정합니다'); } else if (q < 1000) this.warn = 0; }
-    const my = this.players[this.me], c = this.ctl; if (this.guest) this.interp(); if (!this.level) return; this.boss = this.type === 'boss'; const slowed = view.hit > 0 && this.co === false ? .25 : 1;
-    this.nearShop = this.type === 'shop' && hyp(c.x, c.z) < 3.6; if (!this.nearShop) this.shopOff = false; this.aim = pad.on ? { x: c.x + pad.ax * 7, z: c.z + pad.az * 7 } : view.ground(mouse.x, mouse.y); this.frozen = this.ended; c.sync(my, this.metas[this.me]); if (this.co || !menu) c.update(dt * slowed, this, my, this.aim, this.emit); if (this.host) this.sim(dt * slowed);
+    const my = this.players[this.me], c = this.ctl; if (this.guest) this.interp(); if (!this.level) return; this.boss = this.type === 'boss';
+    this.nearShop = this.type === 'shop' && hyp(c.x, c.z) < 3.6; if (!this.nearShop) this.shopOff = false; this.aim = pad.on ? { x: c.x + pad.ax * 7, z: c.z + pad.az * 7 } : view.ground(mouse.x, mouse.y); this.frozen = this.ended; c.sync(my, this.metas[this.me]); if (this.co || !menu) c.update(dt, this, my, this.aim, this.emit); if (this.host) this.sim(dt);
     Object.assign(my, { x: c.x, z: c.z, a: c.a, vx: c.vx, vz: c.vz }); this.mates.forEach((M, i) => { if (i === this.me) return; const m = M.l.at(undefined, dt); Object.assign(this.players[i], { x: m.x, z: m.z, a: m.a, vx: m.vx, vz: m.vz }); });
     music(this.ended ? 0 : this.boss && this.phase !== 'doors' && this.phase !== 'reward' ? 3 : this.phase === 'fight' || this.phase === 'intro' ? 2 : 1); this.hint = this.hints(my); ui.tick(this, c); this.reticle(my, c); view.frame(dt, this);
   }
@@ -165,7 +165,7 @@ function hello() { if (S.lobby) net?.send(S.lobby.host ? { hs: 1, ro: roster(), 
 function err(m) { S.err = m; ui.net(S); setTimeout(() => { if (S.err === m) { S.err = ''; if (mode === 'camp' && !S.lobby) ui.net(S); } }, m.length > 40 ? 15000 : 5000); }
 const H = {
   hero(h) { S.hero = save.hero = h; store(); hello(); recamp(); }, heat(d) { save.heat = max(0, min(S.maxHeat, S.heat + d)); store(); hello(); recamp(); }, nick(n) { S.nick = save.nick = n.slice(0, 10); store(); }, buy(k) { const l = save.meta[k] || 0, c = META[k].cost[l]; if (c == null || save.ember < c) return; save.ember -= c; save.meta[k] = l + 1; store(); play('pick'); hello(); }, recamp,
-  opt(k, v) { save.opt[k] = v; store(); setVol(save.opt.m, save.opt.b); if (k === 'gq') { save.opt.at = 1; store(); gov.set(); } view.shakeOn = save.opt.sh; }, closed() { menu = false; },
+  opt(k, v) { save.opt[k] = v; store(); setVol(save.opt.m, save.opt.b); if (k === 'gq') { save.opt.at = 1; store(); gov.set(); } view.shakeOn = save.opt.sh; view.setMarks(save.opt.tl); }, closed() { menu = false; },
   solo() { initAudio(); start({ host: true, me: 0, seed: +Q.get('seed') || (Math.random() * 1e9) | 0, room: +Q.get('room') || 0, players: [{ hero: S.hero, nick: S.nick, meta: save.meta }] }); },
   async host() { if (!net) return; initAudio(); S.err = '방을 만드는 중입니다'; ui.net(S); for (let i = 0; i < 3; i++) { const c = code(); try { await net.hostRoom(c, S.nick); S.err = ''; S.lobby = { code: c, host: true }; S.guests = []; hello(); return recamp(); } catch { } } err(net?.kind === 'p2p' ? '방을 만들지 못했습니다. 방을 찾아 주는 서버에 연결되지 않습니다. 인터넷 연결을 확인해 주세요.' : '방을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.'); },
   async join(c) { if (!net) return; initAudio(); c = String(c).trim().toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return err('방 코드를 확인해 주세요.'); S.err = '방에 연결하는 중입니다'; ui.net(S); try { await net.joinRoom(c); S.err = ''; enterAs(c); const L = S.lobby; setTimeout(() => { if (S.lobby === L && !S.host && mode === 'camp') { H.leave(); err('그 코드의 방을 찾지 못했습니다.'); } }, 7000); } catch (e) { err(net?.kind === 'p2p' ? (e.type === 'peer-unavailable' ? `그 코드의 방이 없습니다. 코드가 맞는지, 방장 화면에도 버전 ${VER}이 보이는지 확인해 주세요.` : e.type === 'direct' ? '방은 찾았지만 두 컴퓨터를 잇지 못했습니다. 방화벽이나 공유기가 막았을 수 있습니다. 방장을 서로 바꿔서 해 보세요.' : '방을 찾아 주는 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.') : '그 방에 들어갈 수 없습니다. 코드가 다르거나 가득 찼습니다.'); } },
@@ -232,7 +232,7 @@ let failed = 0, ln = 0; function loop(n) { requestAnimationFrame(loop); if (ln) 
 (async () => {
   try { view = new View($('#c'), $('#o')); } catch (e) { $('#load p').textContent = '이 브라우저에서 3D(WebGL)를 켤 수 없습니다. 그래픽 가속을 켜거나 크롬에서 열어 주세요.'; console.error(e); return; }
   ui = new UI(H); try { await Promise.all([loadAssets(p => { $('#load i').style.width = p * 100 + '%'; }), Promise.race([document.fonts.load('20px "Do Hyeon"', '가'), new Promise(r => setTimeout(r, 3000))]).catch(() => { })]); } catch (e) { $('#load p').textContent = '모델을 불러오지 못했습니다. 새로고침해 주세요. (' + e.message + ')'; console.error(e); return; }
-  setVol(save.opt.m, save.opt.b); view.shakeOn = save.opt.sh; if (Q.has('q')) save.opt.gq = +Q.get('q'); gov.init(); gov.set(); $('#load p').textContent = '전투 준비 중'; await new Promise(r => setTimeout(r, 30)); view.prewarm(b => b < 3 ? makeLevel(7 + b, b, 'boon') : makeLevel(10, 0, 'spring')); toCamp(); $('#load').style.opacity = 0; setTimeout(() => $('#load')?.remove(), 600); requestAnimationFrame(loop);
+  setVol(save.opt.m, save.opt.b); view.shakeOn = save.opt.sh; view.setMarks(save.opt.tl); if (Q.has('q')) save.opt.gq = +Q.get('q'); gov.init(); gov.set(); $('#load p').textContent = '전투 준비 중'; await new Promise(r => setTimeout(r, 30)); view.prewarm(b => b < 3 ? makeLevel(7 + b, b, 'boon') : makeLevel(10, 0, 'spring')); toCamp(); $('#load').style.opacity = 0; setTimeout(() => $('#load')?.remove(), 600); requestAnimationFrame(loop);
   // 탭이 가려져도 방장이면 전투를 계속 돌린다
   try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); w.onmessage = () => { if (document.hidden) try { step(performance.now(), false); } catch (e) { console.error(e); } }; } catch { setInterval(() => { if (document.hidden) step(performance.now(), false); }, 100); }
   window.__g = { get game() { return game; }, view, S, H, mouse, keys, press, step }; wire(await openNet().catch(e => { console.warn(e); return null; }));

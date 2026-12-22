@@ -33,21 +33,21 @@ function decalMat(add) { return new THREE.ShaderMaterial({ transparent: true, de
   uniforms: { uT: { value: 0 }, uP: { value: 0 }, uA: { value: 1 }, uW: { value: 0 }, uK: { value: 1 }, uC: { value: new THREE.Color() }, uTime: { value: 0 } },
   vertexShader: 'varying vec2 vU; void main(){ vU=vec2(position.x,position.z); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
   fragmentShader: DECAL + `void main(){ float d=length(vU),a=0.; vec3 c=uC; float px=fwidth(d)*1.5;
-   if(uT<.5){ if(d>1.) discard; float e=smoothstep(1.-uK*.09-px,1.-uK*.05,d); a=.16+e*.85+(d<uP? .3+.25*smoothstep(uP-.12,uP,d):0.); }
-   else if(uT<1.5){ float an=abs(atan(vU.x,vU.y)); if(d>1.||an>uW) discard; float e=max(smoothstep(1.-uK*.09,1.-uK*.05,d),smoothstep(uW-.05/max(d,.2),uW-.02/max(d,.2),an)); a=.16+e*.8+(d<uP? .3+.25*smoothstep(uP-.12,uP,d):0.); }
-   else if(uT<2.5){ float y=vU.y*.5+.5; float e=max(smoothstep(.86,.95,abs(vU.x)),smoothstep(.985,.995,y)); a=.18+e*.7+(y<uP? .32:0.); a*=smoothstep(0.,.05,y); }
+   if(uT<.5){ if(d>1.) discard; float e=smoothstep(1.-uK*.09-px,1.-uK*.05,d); a=.13+e*.85+(d<uP? .2+.25*smoothstep(uP-.12,uP,d):0.); }
+   else if(uT<1.5){ float an=abs(atan(vU.x,vU.y)); if(d>1.||an>uW) discard; float e=max(smoothstep(1.-uK*.09,1.-uK*.05,d),smoothstep(uW-.03/max(d,.2),uW-.012/max(d,.2),an)); a=.12+e*.7+(d<uP? .17+.25*smoothstep(uP-.12,uP,d):0.); }
+   else if(uT<2.5){ float y=vU.y*.5+.5; float e=max(smoothstep(.9,.97,abs(vU.x)),smoothstep(.985,.995,y)); a=.14+e*.7+(y<uP? .24:0.); a*=smoothstep(0.,.05,y); }
    else if(uT<3.5){ if(d>1.||d<uW) discard; a=.3+(d<mix(uW,1.,uP)?.3:0.); }
    else if(uT<4.5){ float w=.22*(1.-uP)+.02; float r=uP; a=smoothstep(r-w,r,d)*smoothstep(r+.03,r,d)*(1.-uP)*1.6; a*=.7+.5*n(vU*9.); }
    else if(uT<5.5){ float k=n(vU*3.5)*.5+n(vU*9.)*.25; a=smoothstep(1.,.25,d+k*.5)*(1.-uP)*.75; c=mix(uC*3.,vec3(.015,.01,.01),smoothstep(0.,.25,uP)); }
    else if(uT<6.5){ float k=n(vU*4.+vec2(0.,-uTime*1.6))*n(vU*7.-vec2(uTime,.3)); a=smoothstep(1.,.55,d+.25*n(vU*5.))*(.25+2.2*k)*smoothstep(0.,.06,uP)*smoothstep(1.,.85,uP); c=mix(uC,vec3(2.2,1.5,.4),k*1.6); }
    else if(uT<7.5){ float an=atan(vU.x,vU.y)/uW; float u=an*.5+.5; if(u<0.||u>1.||d>1.) discard; if(uK<0.) u=1.-u; float head=uP*1.55; float tr=smoothstep(head-.75,head,u)*step(u,head); float band=smoothstep(.38,.8,d)*smoothstep(1.,.93,d); float st=.55+.6*n(vec2(d*26.,u*3.)); a=tr*band*st*smoothstep(1.,.62,uP)*1.5; c=mix(uC,vec3(2.4),smoothstep(.8,.94,d)*tr*.8); }
    else { float an=atan(vU.x,vU.y)+uTime*.8; float r1=smoothstep(.03,0.,abs(d-.94)),r2=smoothstep(.02,0.,abs(d-.7)); float sp=smoothstep(.06,0.,abs(sin(an*3.))*d-.0)*step(.3,d)*step(d,.7); float tk=step(.72,d)*step(d,.92)*step(.5,fract(an*3.82)); a=(r1+r2+sp*.6+tk*.35)*smoothstep(0.,.15,uP)*smoothstep(1.,.7,uP); if(d>1.) discard; }
-   if(uT<3.5) c=mix(uC,vec3(1.,.86,.82),smoothstep(.62,1.,a)*.75);
+   if(uT<3.5) c=mix(uC,vec3(1.,.72,.68),smoothstep(.62,1.,a)*.4);
    a=min(a*uA,1.); if(a<.004) discard; gl_FragColor=vec4(c,a); }` }); }
 
 export class FX {
   constructor(scene) {
-    this.scene = scene; this.add = new Particles(scene, 1800, true); this.smk = new Particles(scene, 500, false); this.deb = new Debris(scene); this.dec = []; this.free = { a: [], n: [] }; this.beams = []; this.time = 0; this.lights = []; this.shake = 0; this.drops = []; this.pools = [];
+    this.scene = scene; this.add = new Particles(scene, 1800, true); this.smk = new Particles(scene, 500, false); this.deb = new Debris(scene); this.dec = []; this.free = { a: [], n: [] }; this.beams = []; this.time = 0; this.lights = []; this.shake = 0; this.drops = []; this.pools = []; this.mark = .6; // mark: 적의 공격 표시 진하기
     for (let i = 0; i < 2; i++) { const l = new THREE.PointLight(0xffffff, 0, 16, 1.7); l.userData = { t: 0, m: 1, i: 0 }; scene.add(l); this.lights.push(l); }
     this.bgeo = new THREE.PlaneGeometry(1, 1); 
   }
@@ -83,7 +83,7 @@ export class FX {
       case 'portal': this.decal({ t: 8, x, z, r, c: 0xff3a60, dur: 1, hdr: 1.8 }); this.decal({ t: 3, x, z, r, arc: .86, c: 0xff2038, dur: 1, add: false }); this.smoke(x, .4, z, 6, 0x2a0a1c, 1.2); return 'dark';
       case 'haven': this.decal({ t: 8, x, z, r: 3.7, c: 0x7af0b8, dur: r + .2, hdr: 2.2 }); this.pool({ x, z, r: 3.2, c: 0x7af0b8, t: r, k: 0 }); this.light(x, 3, z, 0x7af0b8, 90, r + .4); return 'ready';
       case 'wave': this.decal({ t: 4, x, z, r: r * 1.08, c: 0x9fe4ff, dur: .4, hdr: 1.8 }); for (let i = 0; i < 26; i++) { const a = R(TAU), q = r - R(3); this.deb.add(x + Math.sin(a) * q, .2, z + Math.cos(a) * q, Math.sin(a) * 2, R(4, 9), Math.cos(a) * 2, R(.12, .3), 0xbfe6ff); } this.kick(.34); return 'slam';
-      case 'flame': case 'soul': case 'chillb': { const L = k === 'soul' ? 20 : k === 'flame' ? 18 : 15, c = { flame: 0xff7020, soul: 0xa050ff, chillb: 0x8fdcff }[k]; C.set(c); const cr = C.r, cg = C.g, cb = C.b; for (let i = 0; i < 26; i++) { const a = r + R(-.24, .24), v = R(24, 46), q = R(2, 5); this.add.add(x + Math.sin(a) * q, R(1, 2.6), z + Math.cos(a) * q, Math.sin(a) * v, R(-2, 1), Math.cos(a) * v, L / v * R(.6, 1), R(.5, 1), .25, cr * 2, cg * 2, cb * 2, .7, 0, 0, 1); } this.beam(x + Math.sin(r) * 3, z + Math.cos(r) * 3, x + Math.sin(r) * L, z + Math.cos(r) * L, 3, c, .24, k === 'flame' ? .3 : .16); this.light(x + Math.sin(r) * 6, 2.5, z + Math.cos(r) * 6, c, 80, .3); this.kick(.12); return k === 'chillb' ? 'ice' : k === 'soul' ? 'dark' : 'boom'; }
+      case 'flame': case 'soul': case 'chillb': { const L = k === 'soul' ? 20 : k === 'flame' ? 18 : 15, c = { flame: 0xff7020, soul: 0xa050ff, chillb: 0x8fdcff }[k]; C.set(c); const cr = C.r, cg = C.g, cb = C.b; for (let i = 0; i < 26; i++) { const a = r + R(-.24, .24), v = R(24, 46), q = R(2, 5); this.add.add(x + Math.sin(a) * q, R(1, 2.6), z + Math.cos(a) * q, Math.sin(a) * v, R(-2, 1), Math.cos(a) * v, L / v * R(.6, 1), R(.5, 1), .25, cr * 1.6, cg * 1.6, cb * 1.6, .5, 0, 0, 1); } this.beam(x + Math.sin(r) * 3, z + Math.cos(r) * 3, x + Math.sin(r) * L, z + Math.cos(r) * L, 2.6, c, .2, k === 'flame' ? .3 : .16); this.light(x + Math.sin(r) * 6, 2.5, z + Math.cos(r) * 6, c, 80, .3); this.kick(.12); return k === 'chillb' ? 'ice' : k === 'soul' ? 'dark' : 'boom'; }
       case 'half': for (let i = 0; i < 46; i++) { const X = x + R(-r, r), Z = z + R(-14, 14); this.fire(X, .4, Z, 3, 1.3, 5); } for (let i = 0; i < 5; i++) this.decal({ t: 5, x: x + R(-r, r) * .7, z: z + R(-10, 10), r: 4.5, c: 0x401000, dur: 2.5, add: false, a: R(6) }); this.light(x, 5, z, 0xff7020, 220, .5); this.kick(.7); return 'boom';
       case 'grave': ring(0xffd0a0, r, .3, 1); dust(12); rock(10, 0x6d6560); this.kick(.3); return 'slam';
       case 'grl': case 'sweep': { const L = k === 'grl' ? 8 : 20, c = k === 'grl' ? 0xff4a50 : 0xff5a18, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; this.beam(x, z, ex, ez, 1.5, c, .24, .5); this.beam(x, z, ex, ez, .4, 0xffffff, .16, .6); for (let i = 1; i < L; i += 1.7) { const X = x + Math.sin(r) * i, Z = z + Math.cos(r) * i; if (k === 'grl') this.deb.add(X, .2, Z, R(-2, 2), R(3, 7), R(-2, 2), R(.1, .24), 0x6d6560, .9); else this.fire(X, .3, Z, 1, .9, 1); } this.kick(.16); return k === 'grl' ? 'slam' : 'boom'; }
@@ -114,7 +114,7 @@ export class FX {
   update(dt, onLand) {
     for (const o of [...this.pools]) { if ((o.t -= dt) <= 0) { this.pools.splice(this.pools.indexOf(o), 1); continue; } if (Math.random() > dt * 26) continue; C.set(o.c); const a = R(TAU), q = Math.sqrt(R()) * o.r, X = o.x + Math.sin(a) * q, Z = o.z + Math.cos(a) * q, v = o.k === 3 ? -4 : 0; this.add.add(X, .25, Z, Math.sin(a) * v, R(.8, 2.4), Math.cos(a) * v, R(.5, 1), .15, .03, C.r * 2, C.g * 2, C.b * 2, .9, 1); }
     this.time += dt; this.add.update(dt); this.smk.update(dt); this.deb.upd(dt); this.shake = Math.max(0, this.shake - dt * 2.4);
-    for (const d of [...this.dec]) { d.t += dt; const u = d.m.material.uniforms; u.uP.value = Math.min(1, d.t / d.dur); u.uTime.value = this.time; if (d.t >= d.dur) this.drop(d); }
+    for (const d of [...this.dec]) { d.t += dt; const u = d.m.material.uniforms; u.uP.value = Math.min(1, d.t / d.dur); if (d.o.tel) { const k = Math.max(0, u.uP.value - .55) / .45; u.uA.value = d.o.al * this.mark * (.62 + .38 * k * k); } u.uTime.value = this.time; if (d.t >= d.dur) this.drop(d); }
     for (const b of [...this.beams]) { b.t -= dt; const k = b.t / b.d; b.m.scale.x = b.w * k; b.m.material.opacity = k; if (b.t <= 0) { this.beams.splice(this.beams.indexOf(b), 1); b.m.removeFromParent(); (this.bp || (this.bp = [])).push(b.m); } }
     for (const l of this.lights) { const q = l.userData; q.t = Math.max(0, q.t - dt); l.intensity = q.i * (q.t / q.m) ** 2; }
     for (const p of [...this.drops]) { p.t += dt; onLand?.(p, dt); if (p.t >= p.d) { this.drops.splice(this.drops.indexOf(p), 1); } }

@@ -1,5 +1,5 @@
 // 게임 규칙 본체. 화면·네트워크와 무관한 순수 계산이라 node 로도 돌릴 수 있다. 방장만 실행한다.
-import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE } from './data.js';
+import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE, PACE } from './data.js';
 import { SKILLS, SKILL_MAX, skillsOf, lvMul } from './skills.js';
 import { makeLevel, collide, flowField, rng, seat, atDoor, DWELL } from './level.js';
 
@@ -57,7 +57,7 @@ export class World {
       Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.want = []; p.shop = null; p.healed = false; p.spin = p.storm = 0; p.nohit = true; p.qt = [0, 0];
       if (p.st.shield) p.sh = Math.max(p.sh, p.st.shield);
     });
-    this.phase = 'intro'; this.pt = 1.3;
+    this.phase = 'intro'; this.pt = .9;
     if (type === 'shop' || type === 'spring') { this.openDoors(); if (type === 'shop') for (const p of this.players) p.shop = [...(this.rollOffer(p, 4, .12, true) || []), { id: 'potion', l: 0, r: 0, c: Math.round(SHOP.potion * (1 + this.room * SHOP.room) * (1 - META.sp.v * (p.meta.sp || 0)) / 5) * 5 }]; }
     else if (type !== 'boss') this.planWaves();
     this.ev('n', 'room');
@@ -84,8 +84,8 @@ export class World {
     if (this.enemies.length > this.pk('cap')) return null;
     const D = ENEMIES[t];
     const hp = D.hp * (D.boss ? 1 : BASE.hp) * (1 + HEAT.hp * this.heat) * (D.boss ? this.pk('boss') : this.scale() * this.pk('hp')) * (af ? (af === 3 ? 5.2 : 3.8) : 1);
-    const e = { id: this.eid++, t, D, x, z, a: Math.atan2(-x, -z), hp, max: hp, af, r: D.r * (af === 3 ? 1.45 : af ? 1.15 : 1), sp: D.speed * (af === 2 ? 1.45 : 1) * (.92 + this.R() * .16), dmg: D.dmg * (1 + this.room * .06 + Math.max(0, this.room - 13) * .06) * (af ? 1.2 : 1) * this.pk('dmg') * BASE.dmg * (1 + HEAT.dmg * this.heat),
-      st: 'spawn', wt: D.boss ? 2.2 : 1.0, cd: .3 + this.R() * .8, kx: 0, kz: 0, stun: 0, frz: 0, chl: 0, chs: 0, burn: null, an: D.boss ? 12 : 0, aq: 0, lh: this.players.map(() => -9), dcd: 0, side: this.R() < .5 ? 1 : -1, tele: 0, ph: D.boss && this.heat >= 6 ? 2 : 1, sig: 0, pat: -1, pc: 0, tired: 0, mk: 0, em: 0 };
+    const e = { id: this.eid++, t, D, x, z, a: Math.atan2(-x, -z), hp, max: hp, af, r: D.r * (af === 3 ? 1.45 : af ? 1.15 : 1), sp: D.speed * PACE.foe * (af === 2 ? 1.45 : 1) * (.92 + this.R() * .16), dmg: D.dmg * (1 + this.room * .06 + Math.max(0, this.room - 13) * .06) * (af ? 1.2 : 1) * this.pk('dmg') * BASE.dmg * (1 + HEAT.dmg * this.heat),
+      st: 'spawn', wt: D.boss ? 2 : .7, cd: .3 + this.R() * .8, kx: 0, kz: 0, stun: 0, frz: 0, chl: 0, chs: 0, burn: null, an: D.boss ? 12 : 0, aq: 0, lh: this.players.map(() => -9), dcd: 0, side: this.R() < .5 ? 1 : -1, tele: 0, ph: D.boss && this.heat >= 6 ? 2 : 1, sig: 0, pat: -1, pc: 0, tired: 0, mk: 0, em: 0 };
     this.enemies.push(e); return e;
   }
   play(e, an) { e.an = an; e.aq = (e.aq + 1) % 80; }
@@ -118,7 +118,7 @@ export class World {
     else if (this.phase === 'doors') this.stepDoors(dt);
   }
   clear() {
-    this.phase = 'clear'; this.pt = this.type === 'boss' ? 2.6 : 1.2; this.projs.forEach(p => this.ev('q', p.id, r2(p.x), r2(p.z))); this.projs = []; this.zones = [];
+    this.phase = 'clear'; this.pt = this.type === 'boss' ? 2.4 : .7; this.projs.forEach(p => this.ev('q', p.id, r2(p.x), r2(p.z))); this.projs = []; this.zones = [];
     for (const p of this.players) { if (p.gone) continue; if (p.down) this.raise(p, .35); this.heal(p, p.st.regen + p.st.maxhp * (p.nohit ? .1 : this.heat >= 4 ? 0 : .03)); if (p.nohit) this.ev('n', 'clean', p.i); if (this.type === 'boss') this.heal(p, p.st.maxhp * .4); }
     this.ev('n', 'clear'); if (this.type === 'gold') this.gold(45 + this.room * 7);
     if (this.type === 'boss') this.stats.bosses++;
