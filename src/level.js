@@ -1,5 +1,6 @@
 // 시드로 방을 만든다. 방장과 손님이 같은 시드로 같은 방을 얻는다.
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+import { BIOMES } from './data.js';
 export const TILE = 4;
 
 const BREAK = { // 부술 수 있는 물건
@@ -9,10 +10,13 @@ const BREAK = { // 부술 수 있는 물건
 const SOLID = { 0: ['pillar', 'pillar_decorated', 'coffin'], 1: ['pillar', 'pillar_decorated', 'box_stacked'], 2: ['pillar', 'grave_A', 'grave_B', 'coffin_decorated', 'shrine_candles'] };
 export const RAD = { pillar: .95, pillar_decorated: .95, coffin: 1.2, coffin_decorated: 1.2, box_stacked: 1.7, grave_A: .95, grave_B: .95, shrine_candles: .7, barrel_large: .9, barrel_large_decorated: .9, barrel_small: .55, box_small: .55, box_large: .95, trunk_medium_B: .5, crates_stacked: 1.1, keg: .95, box_small_decorated: .6, barrel_small_stack: .8, pumpkin_orange: .5, pumpkin_orange_jackolantern: .75, pumpkin_yellow_jackolantern: .75, skull_candle: .5, pumpkin_orange_small: .35 };
 
-export function makeLevel(seed, biome, type) {
+// n: 함께하는 인원. 셋부터 방이 넓어진다. 방장과 손님이 같은 값을 써야 같은 방이 된다
+export function makeLevel(seed, biome, type, n = 1) {
   const R = rng(seed * 7919 + biome * 131 + 17), pick = a => a[(R() * a.length) | 0];
   const boss = type === 'boss', calm = type === 'shop' || type === 'spring';
-  const W = boss ? 9 : calm ? 5 : 7 + (R() * 3 | 0), H = boss ? 7 : calm ? 4 : 5 + (R() * 3 | 0);
+  const g = Math.max(0, Math.min(4, n) - 1), bs = BIOMES[biome].base; // 두 명 +1칸, 세 명 +3칸, 네 명 +4칸
+  const gw = [0, 1, 3, 4][g], gh = [0, 0, 1, 2][g];
+  const W = boss ? 9 + [0, 0, 2, 4][g] : calm ? 5 + (g > 1 ? 2 : 0) : 7 + (R() * 3 | 0) + gw, H = boss ? 7 + [0, 0, 1, 2][g] : calm ? 4 + (g > 1 ? 1 : 0) : 5 + (R() * 3 | 0) + gh, big = boss || calm ? 1 : W * H / (W - gw) / (H - gh);
   const cell = Array.from({ length: H }, () => Array(W).fill(1));
   if (!boss && !calm) { // 모서리를 잘라 방 모양을 바꾼다. 북쪽 가운데(문)와 남쪽 가운데(입구)는 남긴다
     for (const [cx, cz] of [[0, 0], [1, 0], [0, 1], [1, 1]]) if (R() < .5) {
@@ -21,7 +25,7 @@ export function makeLevel(seed, biome, type) {
     }
   }
   const ox = -(W - 1) * TILE / 2, oz = -(H - 1) * TILE / 2;
-  const L = { seed, biome, type, W, H, cell, ox, oz, solids: [], breaks: [], decor: [], doors: [], torches: [] };
+  const L = { seed, biome, type, n, W, H, cell, ox, oz, solids: [], breaks: [], decor: [], doors: [], torches: [] };
   L.isFloor = (x, z) => { const i = Math.round((x - ox) / TILE), j = Math.round((z - oz) / TILE); return j >= 0 && j < H && i >= 0 && i < W && !!cell[j][i]; };
   const mid = (W - 1) / 2;
   L.spawn = { x: ox + mid * TILE, z: oz + (H - 1) * TILE };
@@ -33,23 +37,26 @@ export function makeLevel(seed, biome, type) {
     || Math.hypot(L.spawn.x - x, L.spawn.z - z) < d + 3.2 || L.doors.some(s => Math.hypot(s.x - x, s.z - z) < d + 3);
   const inside = (x, z, m) => L.isFloor(x - m, z - m) && L.isFloor(x + m, z - m) && L.isFloor(x - m, z + m) && L.isFloor(x + m, z + m);
   const rnd = () => [ox + (R() * W - .5) * TILE, oz + (R() * H - .5) * TILE];
-  if (boss) { for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.solids.push({ n: biome === 2 ? 'pillar' : 'pillar_decorated', x: sx * 9.5, z: sz * 6, r: .95, a: 0 }); }
+  if (boss) { for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) L.solids.push({ n: bs === 2 ? 'pillar' : 'pillar_decorated', x: sx * (W * 2 - 8.5), z: sz * (H * 2 - 8), r: .95, a: 0 }); }
   else if (!calm) {
-    const n = 2 + (R() * 3 | 0);
-    for (let k = 0, t = 0; k < n && t < 80; t++) { const [x, z] = rnd(), nm = pick(SOLID[biome]), r = RAD[nm]; if (!inside(x, z, r + 1.6) || near(x, z, r + 2.2)) continue; L.solids.push({ n: nm, x, z, r, a: nm.startsWith('pillar') ? 0 : (R() * 4 | 0) * Math.PI / 2 }); k++; }
+    const c = Math.round((2 + (R() * 3 | 0)) * big);
+    for (let k = 0, t = 0; k < c && t < 80; t++) { const [x, z] = rnd(), nm = pick(SOLID[bs]), r = RAD[nm]; if (!inside(x, z, r + 1.6) || near(x, z, r + 2.2)) continue; L.solids.push({ n: nm, x, z, r, a: nm.startsWith('pillar') ? 0 : (R() * 4 | 0) * Math.PI / 2 }); k++; }
   }
-  const nb = calm ? 3 : boss ? 6 : 9 + (R() * 7 | 0);
+  const nb = calm ? 3 : boss ? 6 + g : Math.round((9 + (R() * 7 | 0)) * (big + 1) / 2);
   for (let k = 0, t = 0; k < nb && t < 200; t++) { // 벽 근처에 무리지어 놓는다
-    const [x, z] = rnd(), nm = pick(BREAK[biome]), r = RAD[nm];
+    const [x, z] = rnd(), nm = pick(BREAK[bs]), r = RAD[nm];
     if (!inside(x, z, r + .35) || inside(x, z, r + 2.3) || near(x, z, r + .15)) continue;
     L.breaks.push({ n: nm, x, z, r, a: R() * 6.28 }); k++;
   }
   // 충돌 없는 장식
-  const deco = biome === 2 ? ['bone_A', 'bone_B', 'bone_C', 'path_A', 'path_B', 'path_C', 'path_D', 'candle_melted', 'gravemarker_A', 'bone_A'] : biome === 1 ? ['bottle_A_brown', 'bottle_C_green', 'coin_stack_small', 'candle_triple', 'bone_B', 'stool'] : ['bone_A', 'bone_B', 'bone_C', 'candle_lit', 'candle_triple', 'bone_A', 'ribcage'];
-  for (let k = 0, t = 0; k < 14 && t < 120; t++) { const [x, z] = rnd(); if (!inside(x, z, .7) || near(x, z, .3)) continue; L.decor.push({ n: pick(deco), x, z, a: R() * 6.28 }); k++; }
-  L.key = seed + ':' + biome + ':' + type;
+  const deco = bs === 2 ? ['bone_A', 'bone_B', 'bone_C', 'path_A', 'path_B', 'path_C', 'path_D', 'candle_melted', 'gravemarker_A', 'bone_A'] : bs === 1 ? ['bottle_A_brown', 'bottle_C_green', 'coin_stack_small', 'candle_triple', 'bone_B', 'stool'] : ['bone_A', 'bone_B', 'bone_C', 'candle_lit', 'candle_triple', 'bone_A', 'ribcage'];
+  for (let k = 0, t = 0; k < 14 * big && t < 200; t++) { const [x, z] = rnd(); if (!inside(x, z, .7) || near(x, z, .3)) continue; L.decor.push({ n: pick(deco), x, z, a: R() * 6.28 }); k++; }
+  L.key = seed + ':' + biome + ':' + type + ':' + n;
   return L;
 }
+
+// 들어설 때 서는 자리
+export const seat = (L, i, n) => n < 2 ? { x: L.spawn.x, z: L.spawn.z + .6 } : { x: L.spawn.x + (i % 2 ? 1.3 : -1.3), z: L.spawn.z + (i > 1 ? -1.7 : .6) };
 
 // 원을 방 안쪽, 장애물 바깥으로 밀어낸다. broken: 부서진 물건 집합
 export function collide(L, p, r, broken) {

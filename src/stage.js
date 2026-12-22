@@ -5,9 +5,9 @@ import { rng, TILE } from './level.js';
 import { BIOMES, DOORS } from './data.js';
 
 class Inst { // 같은 소품을 한 번에 그린다
-  constructor() { this.m = new Map(); this.o = new THREE.Object3D(); }
+  constructor(tint) { this.tint = tint; this.m = new Map(); this.o = new THREE.Object3D(); }
   add(n, x, y, z, a = 0, s = 1, tint = 1) { if (!A.props[n]) { console.warn('prop?', n); return; } const o = this.o; o.position.set(x, y, z); o.rotation.set(0, a, 0); if (typeof s === 'number') o.scale.setScalar(s); else o.scale.set(...s); o.updateMatrix(); let l = this.m.get(n); if (!l) this.m.set(n, l = []); l.push([o.matrix.clone(), tint]); }
-  build(g, { cast = true } = {}) { const c = new THREE.Color(); for (const [n, l] of this.m) { const p = A.props[n], im = new THREE.InstancedMesh(p.geo, p.mat, l.length); l.forEach(([m, t], i) => { im.setMatrixAt(i, m); im.setColorAt(i, typeof t === 'number' ? c.setScalar(t) : c.copy(t)); }); im.castShadow = cast && !/^(floor|path)/.test(n); im.receiveShadow = true; im.frustumCulled = false; g.add(im); } }
+  build(g, { cast = true } = {}) { const c = new THREE.Color(), T = this.tint; for (const [n, l] of this.m) { const p = A.props[n], im = new THREE.InstancedMesh(p.geo, p.mat, l.length); l.forEach(([m, t], i) => { im.setMatrixAt(i, m); typeof t === 'number' ? c.setScalar(t) : c.copy(t); if (T) { c.r *= T[0]; c.g *= T[1]; c.b *= T[2]; } im.setColorAt(i, c); }); im.castShadow = cast && !/^(floor|path)/.test(n); im.receiveShadow = true; im.frustumCulled = false; g.add(im); } }
 }
 const DIRT = new THREE.Color(); let aoTex, glowTex, iconCache = {};
 export function glowTexture() { if (glowTex) return glowTex; const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.25, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return glowTex = new THREE.CanvasTexture(c); }
@@ -27,7 +27,7 @@ export const DOORC = { boon: '#ffb45a', elite: '#ff5f5f', gold: '#ffe066', sprin
 function iconTex(k) { if (iconCache[k]) return iconCache[k]; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(18,14,20,.88)'; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = DOORC[k]; x.stroke(); const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const y = c2.getContext('2d'); y.fillStyle = DOORC[k]; ICON[k](y); x.drawImage(c2, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return iconCache[k] = t; }
 
 export function buildStage(L, torchLights) {
-  const g = new THREE.Group(), I = new Inst(), F = new Inst(), R = rng(L.seed + 5), pick = a => a[(R() * a.length) | 0], B = BIOMES[L.biome], bi = L.biome;
+  const g = new THREE.Group(), I = new Inst(BIOMES[L.biome].tint), F = new Inst(BIOMES[L.biome].tint), R = rng(L.seed + 5), pick = a => a[(R() * a.length) | 0], B = BIOMES[L.biome], bi = B.base, tint = B.tint;
   const ok = (i, j) => j >= 0 && j < L.H && i >= 0 && i < L.W && !!L.cell[j][i]; const X = i => L.ox + i * TILE, Z = j => L.oz + j * TILE; const flames = [], anim = [];
   const S = { g, L, breaks: [], doors: [], flames, anim, dispose() { g.removeFromParent(); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (/^(Plane|Circle|Cylinder)/.test(o.geometry?.type || '')) o.geometry.dispose(); }); } };
   /* 바닥 */

@@ -1,16 +1,16 @@
 # 잿불 원정대
 
-2인 협동 3D 핵 앤 슬래시 로그라이크. 설치 없이 브라우저에서 실행됩니다.
+최대 4인 협동 3D 핵 앤 슬래시 로그라이크. 설치 없이 브라우저에서 실행됩니다.
 
 ## 내려받기
 
-**[Windows용 zip 받기 (0.3.2, 19MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
+**[Windows용 zip 받기 (0.4.0, 19MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
 
 압축을 모두 풀고 폴더 안의 exe를 두 번 클릭합니다. 파란 경고창이 뜨면 "추가 정보 → 실행"을 누릅니다. 파일은 `download` 브랜치에 있습니다.
 
 ## Windows 앱
 
-`EmberExpedition.exe` 를 두 번 클릭합니다. 설치는 필요 없습니다. 방을 만들고 코드를 친구에게 알려 주면 인터넷으로 함께 합니다. F11 전체 화면, F3 프레임 표시.
+`EmberExpedition.exe` 를 두 번 클릭합니다. 설치는 필요 없습니다. 방을 만들고 코드를 친구에게 알려 주면 네 명까지 인터넷으로 함께 합니다. 모두 같은 버전이어야 합니다. F11 전체 화면, F3 프레임 표시.
 
 다시 빌드하려면 `desktop` 폴더에서 `npm install`, `npm run prepare-app`, `npm run dist` 를 실행합니다.
 

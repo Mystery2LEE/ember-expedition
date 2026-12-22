@@ -1,6 +1,6 @@
 // 사람 대신 간단한 봇이 끝까지 플레이해 규칙 오류와 난이도를 본다
 import {World,hyp,inShape} from '/home/user/game/src/sim.js';import {HEROES,DASH} from '/home/user/game/src/data.js';import {collide} from '/home/user/game/src/level.js';
-export function run(heroes,seed,skill=.8,maxT=2400){const w=new World({seed,players:heroes.map((h,i)=>({hero:h,remote:i===1}))});const c=heroes.map(()=>({busy:0,s:0,rcd:0,qcd:0,dc:2,dt:0,dash:0}));let T=0,mx=0,log=[],teles=[],lr=-1,maxE=0;
+export function run(heroes,seed,skill=.8,meta={},opt={},maxT=3600){const w=new World({seed,startRoom:opt.room||0,players:heroes.map((h,i)=>({hero:h,remote:i>0,meta}))});const c=heroes.map(()=>({busy:0,s:0,rcd:0,qcd:0,dc:2,dt:0,dash:0}));let T=0,mx=0,log=[],teles=[],lr=-1,maxE=0;
  while(T<maxT){const dt=1/30;T+=dt;w.update(dt);
   for(const ev of w.events){for(const v of ev)if(typeof v==='number'&&!isFinite(v))throw new Error('NaN '+ev);if(ev[0]==='t')teles.push({t:['circle','cone','line','ring'][ev[2]],x:ev[3],z:ev[4],a:ev[5],r:ev[6],arc:ev[7],w:ev[7],left:ev[8],see:Math.random()<skill})}
   mx=Math.max(mx,JSON.stringify(w.events).length);w.events=[];teles=teles.filter(t=>(t.left-=dt)>0);maxE=Math.max(maxE,w.enemies.length);
@@ -19,4 +19,6 @@ export function run(heroes,seed,skill=.8,maxT=2400){const w=new World({seed,play
    const n=hyp(vx,vz);if(n>.3){const sp=p.st.speed*(b.busy>0?.4:1);p.x+=vx/n*sp*dt;p.z+=vz/n*sp*dt}collide(w.level,p,.55,w.broken);p.a=a});
  }
  return {res:w.phase,room:w.room,T:Math.round(T),log,mx,maxE,kills:w.players.map(p=>p.kills),duo:w.stats.duo,emb:w.embers(),gold:w.players.map(p=>p.gold)}}
-if(process.argv[1].endsWith('simbot.mjs')){for(const h of (process.argv[4]?process.argv[4].split(',').map(x=>x.split('+')):[['knight'],['barbarian'],['mage'],['rogue'],['knight','mage'],['barbarian','rogue']])){const R=[];for(let s=1;s<=10;s++)R.push(run(h,s*99,+process.argv[2]||.8));console.log(h.join('+'),'승리 '+R.filter(r=>r.res==='win').length+'/10 평균방 '+(R.reduce((a,r)=>a+r.room,0)/10).toFixed(1),R.map(r=>r.room).join(','),'evmax',Math.max(...R.map(r=>r.mx)),'maxE',Math.max(...R.map(r=>r.maxE)),'emb',R[0].emb);if(process.argv[3])console.log(R[0].log.map(l=>l.join(' ')).join('\n'))}}
+// 사용: node simbot.mjs 실력 "knight,knight+mage" 화로단계 판수
+const MT={at:10,as:8,cr:8,cx:8,cd:8,ul:6,hp:10,df:8,hl:6,ms:5,ds:1,rv:2,gd:6,sp:5,rr:5,sb:3,em:5};export const metaAt=f=>Object.fromEntries(Object.entries(MT).map(([k,m])=>[k,Math.floor(m*f)]));
+if(process.argv[1].endsWith('simbot.mjs')){const N=+process.argv[5]||10;for(const h of (process.argv[3]||'knight,barbarian,mage,rogue,knight+mage,barbarian+rogue').split(',').map(x=>x.split('+'))){const R=[];for(let s=1;s<=N;s++)R.push(run(h,s*99,+process.argv[2]||.8,metaAt(+process.argv[4]||0)));const w=R.filter(r=>r.res==='win');console.log(h.join('+'),'승리 '+w.length+'/'+N,'평균방 '+(R.reduce((a,r)=>a+r.room,0)/N).toFixed(1),R.map(r=>r.room).join(','),'분',w.length?(w.reduce((a,r)=>a+r.T,0)/w.length/60).toFixed(0):'-','evmax',Math.max(...R.map(r=>r.mx)),'적',Math.max(...R.map(r=>r.maxE)),'잿불',(R.reduce((a,r)=>a+r.emb,0)/N).toFixed(0))}}

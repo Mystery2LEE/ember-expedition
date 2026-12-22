@@ -1,8 +1,9 @@
 // 연결 방식 세 가지를 같은 모양으로 감싼다.
 //  room : claude.ai 아티팩트 안에서 함께 열어 둔 사람끼리
 //  ws   : server/server.js 를 켰을 때
-//  p2p  : 데스크톱 앱. 공개 PeerJS 서버로 서로를 찾은 뒤 두 컴퓨터가 직접 통신한다
-//  tab  : 서버 없이 같은 컴퓨터의 탭 두 개(시험용)
+//  p2p  : 데스크톱 앱. 공개 PeerJS 서버로 서로를 찾은 뒤 방장과 손님 컴퓨터가 직접 통신한다
+//  tab  : 서버 없이 같은 컴퓨터의 탭끼리(시험용)
+// p2p 는 손님이 방장하고만 이어진다. 그래서 손님의 움직임은 언제나 방장이 모아서 모두에게 보낸다
 // 공통: hostRoom(code) / joinRoom(code) / send(obj) 최신 상태를 보냄 / onMsg(id, obj) / onLeave(id) / lobbies
 export async function openNet() {
   const q = new URLSearchParams(location.search).get('net');
@@ -33,7 +34,7 @@ class RoomNet extends Base {
 }
 class WsNet extends Base {
   constructor() { super(); this.kind = 'ws'; }
-  open() { return new Promise(res => { let ok = false; try { this.w = new WebSocket(new URL('ws', location.href).href.replace(/^http/, 'ws')); } catch { return res(false); } const T = setTimeout(() => { if (!ok) { try { this.w.close(); } catch { } res(false); } }, 4000);
+  open() { return new Promise(res => { let ok = false; try { this.w = new WebSocket(new URL('ws', location.href).href.replace(/^http/, 'ws')); } catch { return res(false); } const T = setTimeout(() => { if (!ok) { try { this.w.close(); } catch { } res(false); } }, 9000);
     this.w.onopen = () => { ok = true; clearTimeout(T); res(true); }; this.w.onerror = () => { clearTimeout(T); if (!ok) res(false); }; this.w.onclose = () => { if (ok) this.onState('lost', 'closed'); };
     this.w.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'd') this.onMsg(m.id, m.d); else if (m.t === 'bye') this.onLeave(m.id); else if (m.t === 'rooms') { this.lobbies = m.l; this.onLobby(m.l); } else if (m.t === 'in') this.wait?.(m.ok); }; }); }
   tx(o) { if (this.w?.readyState === 1 && this.w.bufferedAmount < 65536) this.w.send(JSON.stringify(o)); }
@@ -46,14 +47,14 @@ class TabNet extends Base {
   async hostRoom(code, nick) { this.code = code; const f = () => this.c.postMessage({ t: 'open', id: this.id, code, nick }); f(); this.iv = setInterval(f, 1000); } closeLobby() { clearInterval(this.iv); this.c.postMessage({ t: 'shut', id: this.id }); }
   async joinRoom(code) { this.code = code; } send(o) { this.c.postMessage({ t: 'd', id: this.id, code: this.code, d: JSON.parse(JSON.stringify(o)) }); } leave() { if (this.code) { this.closeLobby(); this.c.postMessage({ t: 'bye', id: this.id, code: this.code }); } this.code = null; }
 }
-const PID = 'ember-expedition-v2-';
+const PID = 'ember-expedition-v3-', GUESTS = 3;
 class PeerNet extends Base {
   constructor(P) { super(); this.kind = 'p2p'; this.P = P; this.cs = new Set(); this.gen = 0; const b = new URLSearchParams(location.search).get('broker'); this.opt = b ? { host: b.split(':')[0], port: +b.split(':')[1], path: '/', secure: false } : {}; addEventListener('pagehide', () => this.leave()); }
   static open() { return new Promise((res, rej) => { if (window.Peer) return res(new PeerNet(window.Peer)); const s = document.createElement('script'); s.src = './lib/peerjs.min.js'; s.onload = () => res(new PeerNet(window.Peer)); s.onerror = rej; document.head.append(s); }); }
   // 만남 서버에 연결한다. 끝까지 답이 없으면 실패로 본다
   peer(id) { this.leave(); const g = this.gen, p = this.p = id ? new this.P(id, this.opt) : new this.P(this.opt); return new Promise((res, rej) => { const T = setTimeout(() => rej(new Error('timeout')), 10000); p.on('open', () => { clearTimeout(T); if (g === this.gen) res(p); else rej(new Error('left')); }); p.on('error', e => { clearTimeout(T); this.fail?.(e); rej(e); }); }); }
   add(c) { c.seen = Date.now(); c.on('data', d => { c.seen = Date.now(); if (this.cs.has(c)) this.onMsg(c.peer, d); }); const out = () => { if (this.cs.delete(c)) this.onLeave(c.peer); }; c.on('close', out); c.on('error', out); this.cs.add(c); }
-  async hostRoom(code) { try { const p = await this.peer(PID + code); p.on('connection', c => c.on('open', () => { for (const o of [...this.cs]) if (Date.now() - o.seen > 2500) { this.cs.delete(o); this.onLeave(o.peer); o.close(); } if (this.cs.size || p !== this.p) return setTimeout(() => c.close(), 50); this.add(c); })); p.on('disconnected', () => { if (p === this.p && !p.destroyed) setTimeout(() => { if (p === this.p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); }); this.code = code; } catch (e) { this.leave(); throw e; } }
+  async hostRoom(code) { try { const p = await this.peer(PID + code); p.on('connection', c => c.on('open', () => { for (const o of [...this.cs]) if (Date.now() - o.seen > 2500) { this.cs.delete(o); this.onLeave(o.peer); o.close(); } if (this.cs.size >= GUESTS || p !== this.p) return setTimeout(() => c.close(), 50); this.add(c); })); p.on('disconnected', () => { if (p === this.p && !p.destroyed) setTimeout(() => { if (p === this.p && !p.destroyed && p.disconnected) p.reconnect(); }, 2000); }); this.code = code; } catch (e) { this.leave(); throw e; } }
   async joinRoom(code) { try { const p = await this.peer(); await new Promise((res, rej) => { const T = setTimeout(() => rej(new Error('timeout')), 15000); this.fail = e => { clearTimeout(T); rej(e); }; const c = p.connect(PID + code, { serialization: 'json', reliable: true }); c.on('open', () => { clearTimeout(T); this.fail = null; this.add(c); res(); }); }); this.code = code; } catch (e) { this.leave(); throw e; } }
   closeLobby() { }
   send(o) { for (const c of this.cs) if (c.open && (c.dataChannel?.bufferedAmount || 0) < 65536) c.send(o); }

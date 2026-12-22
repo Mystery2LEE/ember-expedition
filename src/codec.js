@@ -19,9 +19,10 @@ export class EventRing { // 놓친 메시지가 있어도 다시 보내 채운�
   push(ev) { this.l.push({ s: ++this.seq, ev, t: 0, n: 0 }); }
   take(dt, budget = 1900) { this.l = this.l.filter(e => (e.t += dt) < .9 && e.n < 7); const c = [...this.l].sort((a, b) => a.n - b.n || a.s - b.s), out = []; let sz = 0; for (const e of c) { const k = JSON.stringify(e.ev).length + 7; if (sz + k > budget) { if (e.ev[0] === 'd') continue; break; } sz += k; e.n++; out.push([e.s, ...e.ev]); } return out.sort((a, b) => a[0] - b[0]); }
 }
-export function encWorld(w, ring, dt) {
-  const o = { r: w.room, ty: w.type, rs: w.rs, b: w.biome, ph: w.phase, tm: r3(w.time), e: encEnemies(w.enemies), dr: w.doors, v: [w.vote, r1(w.doorT)], wv: [w.wave, w.waves.length], sid: w.seed,
+// room 연결은 한 번에 4KB 까지다. extra: 이 묶음 말고 함께 보내는 글자 수
+export function encWorld(w, ring, dt, extra = 0) {
+  const o = { r: w.room, ty: w.type, rs: w.rs, b: w.biome, ph: w.phase, tm: r3(w.time), e: encEnemies(w.enemies), dr: w.doors, v: [w.vote, r1(w.doorT)], wv: [w.wave, w.waves.length], sid: w.seed, sz: w.size,
     p: w.players.map(p => [Math.ceil(p.hp), p.st.maxhp, Math.round(p.sh), p.down ? 1 : 0, r3(p.rev), r3(p.ult), p.gold, p.kills, boonsStr(p.boons), off(p.offer), off(p.shop), p.rr, r1(p.rage), r1(p.spin), r1(p.storm), Math.round(p.dealt), p.downs, p.gone ? 1 : 0, r1(p.grace), p.healed ? 1 : 0]) };
-  o.em = w.embers(); o.gh = w.players[1]?.hero; o.du = w.stats.duo; const left = 3500 - JSON.stringify(o).length; o.E = ring.take(dt, Math.max(300, Math.min(2100, left))); return o;
+  o.em = w.embers(); o.du = w.stats.duo; const left = 3700 - extra - JSON.stringify(o).length; o.E = ring.take(dt, Math.max(260, Math.min(2100, left))); return o;
 }
 export function decPlayer(a, base) { return Object.assign(base, { hp: +a[0], maxhp: +a[1], sh: +a[2], down: !!a[3], rev: +a[4], ult: +a[5], gold: +a[6], kills: +a[7], boons: boonsObj(a[8]), offer: doff(a[9]), shop: doff(a[10]), rr: +a[11], rage: +a[12], spin: +a[13], storm: +a[14], dealt: +a[15], downs: +a[16], gone: !!a[17], grace: +a[18], healed: !!a[19] }); }

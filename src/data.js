@@ -17,7 +17,7 @@ export const HEROES = {
       { anim: '1H_Melee_Attack_Chop', dur: .62, hit: .44, mul: 1.9, kb: 9, lunge: 3.6, shape: { t: 'cone', r: 3.9, arc: 50 * DEG } },
     ],
     rmb: { name: '방패 돌진', desc: '앞으로 돌진하며 부딪힌 적을 날리고 기절시킵니다. 돌진 중에는 무적입니다.', anim: 'Block_Attack', dur: .42, cd: 3.6, mul: 2.2, dash: 6.5 },
-    q: { name: '수호의 함성', desc: '두 사람 모두에게 보호막 35를 주고 주변 적을 밀쳐냅니다.', anim: 'Cheer', dur: .6, cd: 10, mul: 1.4 },
+    q: { name: '수호의 함성', desc: '모든 동료에게 보호막 35를 주고 주변 적을 밀쳐냅니다.', anim: 'Cheer', dur: .6, cd: 10, mul: 1.4 },
     ult: { name: '심판의 검', desc: '하늘에서 거대한 검 다섯 자루가 차례로 떨어집니다.', anim: 'Spellcast_Raise', dur: .9, mul: 5 },
     h: [
       ['성벽 돌진', '방패 돌진 피해 +45%, 폭 +20%'], ['굳은 맹세', '수호의 함성 보호막 +12, 재사용 대기 -12%'], ['검기', '세 번째 베기가 관통하는 검기를 날립니다'],
@@ -111,7 +111,11 @@ export const BOONS = {
 // 상점. 한 번 들를 때 축복 한두 개를 고민해서 사게 하는 값. up: 같은 상점에서 하나 살 때마다 오르는 비율
 export const SHOP = { base: [95, 165, 250], room: .1, co: 1.2, up: 1.25, potion: 60 };
 export const POTION = { n: '따뜻한 수프', d: '체력을 최대 체력의 35%만큼 회복', heal: .35 };
-export const shopPrice = (r, room, co) => Math.round(SHOP.base[r] * (1 + room * SHOP.room) * (co ? SHOP.co : 1) / 5) * 5;
+export const shopPrice = (r, room, co, meta = {}) => Math.round(SHOP.base[r] * (1 + room * SHOP.room) * (co ? SHOP.co : 1) * (1 - .04 * (meta.sp || 0)) / 5) * 5;
+// 함께하는 인원(1~4)에 따라 달라지는 값. budget: 적의 수, hp·boss: 체력, dmg: 피해, gold: 금화 한 번에 받는 양(적이 많아진 만큼 줄인다), cap: 동시에 나오는 적
+export const MAXP = 4;
+export const PARTY = { budget: [1, 1.4, 1.95, 2.5], hp: [1, 1.4, 1.95, 2.5], boss: [1, 1.8, 3.1, 4.5], dmg: [.88, 1.02, 1.24, 1.42], gold: [1, 1, .76, .62], cap: [34, 34, 40, 46] };
+export const PCOL = ['#fff2d8', '#7af0b8', '#7fc4ff', '#ffa9dc']; // 자리별 이름과 고리 색
 export const EL = {
   steel: { n: '강철', c: '#d7dee8' }, heart: { n: '심장', c: '#ff7d86' }, fire: { n: '불꽃', c: '#ff9440' }, ice: { n: '서리', c: '#7fd6ff' },
   volt: { n: '번개', c: '#ffe066' }, void: { n: '공허', c: '#c48bff' }, pact: { n: '서약', c: '#7af0b8' }, hero: { n: '고유', c: '#ffcf8a' },
@@ -124,15 +128,18 @@ export function boonText(id, lvl, hero) {
   return { n: b.n, d: b.d(lvl) };
 }
 
-// 영구 강화(재단). 각자 브라우저에 저장된다.
+// 영구 강화(화로). 각자 브라우저에 저장된다. v: 한 단계의 양, g: 묶음, c: 첫 단계 값과 단계마다 늘어나는 값
+const cost = (a, n) => Array.from({ length: n }, (_, l) => Math.round(a * (1 + l * .85 + l * l * .08) / 5) * 5);
+const M = (g, n, d, v, max, a) => ({ g, n, d, v, max, cost: Array.isArray(a) ? a : cost(a, max) });
 export const META = {
-  hp: { n: '단단한 심지', d: '최대 체력 +8', max: 5, cost: [30, 60, 110, 180, 280] },
-  at: { n: '달군 쇠', d: '공격력 +4%', max: 5, cost: [30, 60, 110, 180, 280] },
-  cr: { n: '매의 눈', d: '치명타 확률 +2%', max: 5, cost: [25, 50, 90, 150, 240] },
-  gd: { n: '불씨 주머니', d: '시작 금화 +25', max: 4, cost: [20, 45, 90, 160] },
-  rr: { n: '다시 고르기', d: '축복 다시 뽑기 +1회', max: 3, cost: [50, 120, 240] },
-  rv: { n: '마지막 불씨', d: '쓰러질 때 한 번 스스로 일어남', max: 1, cost: [200] },
+  at: M('공격', '달군 쇠', '공격력 +4%', .04, 10, 30), as: M('공격', '재빠른 손목', '공격 속도 +2%', .02, 8, 30), cr: M('공격', '매의 눈', '치명타 확률 +2%', .02, 8, 25), cx: M('공격', '벼린 송곳', '치명타 피해 +6%', .06, 8, 25),
+  cd: M('공격', '식은 재', '기술 재사용 대기 -2%', .02, 8, 30), ul: M('공격', '타오르는 의지', '궁극기가 6% 빨리 참', .06, 6, 30),
+  hp: M('생존', '단단한 심지', '최대 체력 +8', 8, 10, 30), df: M('생존', '그을린 갑옷', '받는 피해 -2%', .02, 8, 35), hl: M('생존', '남은 온기', '방을 정리하면 체력 2 회복', 2, 6, 30), ms: M('생존', '가벼운 장화', '이동 속도 +2%', .02, 5, 35),
+  ds: M('생존', '깊은 숨', '구르기 횟수 +1', 1, 1, [350]), rv: M('생존', '마지막 불씨', '쓰러질 때 스스로 일어남 1회', 1, 2, [200, 600]),
+  gd: M('원정', '불씨 주머니', '시작 금화 +25', 25, 6, 20), sp: M('원정', '단골손님', '상점 가격 -4%', .04, 5, 40), rr: M('원정', '다시 고르기', '축복 다시 뽑기 +1회', 1, 5, 50), sb: M('원정', '첫 불씨', '축복 하나를 갖고 출발. 단계마다 등급이 오름', 1, 3, [80, 220, 480]), em: M('원정', '잿불 항아리', '얻는 잿불 +8%', .08, 5, 50),
 };
+const mv = (m, k) => META[k].v * (m[k] || 0);
+export const emberGain = (n, meta = {}) => Math.round(n * (1 + mv(meta, 'em')));
 
 export function computeStats(hero, boons = {}, meta = {}) {
   const H = HEROES[hero];
@@ -140,7 +147,7 @@ export function computeStats(hero, boons = {}, meta = {}) {
     cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0 };
   if (hero === 'rogue') { s.crit = .18; s.ls = .02; }
   for (const id in boons) { const b = BOONS[id], l = boons[id]; if (!b || !l) continue; if (b.hero != null) s[id] = l; else b.f(s, l); }
-  s.hp += 8 * (meta.hp || 0); s.dmg += .04 * (meta.at || 0); s.crit += .02 * (meta.cr || 0);
+  s.hp += mv(meta, 'hp'); s.dmg += mv(meta, 'at'); s.crit += mv(meta, 'cr'); s.as += mv(meta, 'as'); s.critd += mv(meta, 'cx'); s.cdr *= 1 - mv(meta, 'cd'); s.ult += mv(meta, 'ul'); s.dr *= 1 - mv(meta, 'df'); s.regen += mv(meta, 'hl'); s.ms += mv(meta, 'ms'); s.dash += mv(meta, 'ds');
   s.maxhp = Math.max(20, Math.round((H.hp + s.hp) * s.hpm));
   s.atk = H.atk * s.dmg;
   s.speed = SPEED * H.speed * s.ms;
@@ -158,17 +165,23 @@ export const ENEMIES = {
   mage: { i: 3, n: '해골 주술사', model: 'sk_mage', scale: 1.02, hp: 66, speed: 3.0, r: .6, dmg: 16, gold: 7, cost: 3, ranged: 1 },
   bomber: { i: 4, n: '폭탄 졸개', model: 'sk_minion', scale: .9, hp: 34, speed: 5.8, r: .6, dmg: 26, gold: 4, cost: 2 },
   stalker: { i: 5, n: '그림자 해골', model: 'sk_rogue', scale: 1.02, hp: 72, speed: 5.0, r: .6, dmg: 16, gold: 6, cost: 3 },
+  hexer: { i: 9, n: '서리 주술사', model: 'sk_mage', scale: 1.08, hp: 78, speed: 3.1, r: .6, dmg: 16, gold: 8, cost: 4, ranged: 1 },
+  cinder: { i: 10, n: '불씨 망령', model: 'sk_minion', scale: 1.05, hp: 70, speed: 4.6, r: .6, dmg: 15, gold: 7, cost: 3 },
   keeper: { i: 6, n: '묘지기 모르간', sub: '무덤을 지키는 도끼', model: 'sk_warrior', scale: 2.15, hp: 2500, speed: 3.5, r: 1.5, dmg: 24, gold: 120, boss: 1, heavy: 0 },
   necro: { i: 7, n: '사령술사 에레보스', sub: '죽음을 다시 부르는 자', model: 'sk_mage', scale: 1.95, hp: 6300, speed: 3.2, r: 1.3, dmg: 22, gold: 160, boss: 1, heavy: 0 },
-  king: { i: 8, n: '잿불왕 이그나르', sub: '스스로 불을 끈 왕', model: 'knight', scale: 2.2, hp: 11800, speed: 4.4, r: 1.4, dmg: 27, gold: 300, boss: 1, heavy: 0 },
+  king: { i: 8, n: '잿불왕 이그나르', sub: '스스로 불을 끈 왕', model: 'knight', scale: 2.2, hp: 30000, speed: 4.4, r: 1.4, dmg: 27, gold: 300, boss: 1, heavy: 0 },
+  hunter: { i: 11, n: '까마귀 사냥꾼 벨카', sub: '묘원에서 산 자를 쫓는 활', model: 'sk_rogue', scale: 1.95, hp: 10800, speed: 4.6, r: 1.25, dmg: 24, gold: 200, boss: 1, heavy: 0 },
+  jarl: { i: 12, n: '서리 군주 할그림', sub: '얼음 아래 잠들지 못한 왕', model: 'barbarian', scale: 2.25, hp: 18500, speed: 4.0, r: 1.5, dmg: 26, gold: 240, boss: 1, heavy: 0 },
 };
-export const ENEMY_LIST = Object.keys(ENEMIES);
+export const ENEMY_LIST = Object.keys(ENEMIES).sort((a, b) => ENEMIES[a].i - ENEMIES[b].i);
 export const AFFIX = [null, { n: '불타는', c: 0xff6a1f }, { n: '재빠른', c: 0x7ff0ff }, { n: '거대한', c: 0xb478ff }];
 
 export const BIOMES = [
-  { id: 'crypt', n: '잠든 납골당', boss: 'keeper', pool: ['minion', 'minion', 'warrior', 'archer'], fog: 0x0b0e18, sky: 0x7f9be0, ground: 0x4a3a35, sun: 0xd2dcff, sunI: 1.5, torch: 0xff9c45, wall: 'stone' },
-  { id: 'keep', n: '버려진 지하 창고', boss: 'necro', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, wall: 'wood' },
-  { id: 'grave', n: '망자의 묘원', boss: 'king', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'stalker'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, wall: 'grave' },
+  { id: 'crypt', n: '잠든 납골당', boss: 'keeper', pool: ['minion', 'minion', 'warrior', 'archer'], fog: 0x0b0e18, sky: 0x7f9be0, ground: 0x4a3a35, sun: 0xd2dcff, sunI: 1.5, torch: 0xff9c45, base: 0, tone: 0xd0d6ff, mote: [.5, .7, 1.2] },
+  { id: 'keep', n: '버려진 지하 창고', boss: 'necro', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, base: 1, tone: 0xffdcc6, mote: [1.2, .8, .4] },
+  { id: 'grave', n: '망자의 묘원', boss: 'hunter', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'stalker'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, base: 2, tone: 0xd6e4ea, mote: [1.6, .6, .2] },
+  { id: 'frost', n: '얼어붙은 성당', boss: 'jarl', pool: ['minion', 'warrior', 'archer', 'hexer', 'hexer', 'stalker', 'mage'], fog: 0x0a1826, sky: 0xa6d4ff, ground: 0x4a6078, sun: 0xe2f3ff, sunI: 1.6, torch: 0x7fd4ff, base: 0, tint: [.72, .92, 1.16], tone: 0xc4dcff, mote: [1.1, 1.4, 1.7], snow: 1 },
+  { id: 'forge', n: '꺼지지 않는 용광로', boss: 'king', pool: ['minion', 'warrior', 'archer', 'bomber', 'cinder', 'cinder', 'stalker', 'hexer'], fog: 0x190806, sky: 0xc09a8c, ground: 0x4a2c26, sun: 0xffdcc4, sunI: 1.35, torch: 0xff5a1e, base: 0, tint: [.62, .5, .5], tone: 0xffe4d6, mote: [2.4, .8, .2], heat: 1 },
 ];
 export const ROOMS_PER_BIOME = 5; // 마지막 방이 보스
 export const TOTAL_ROOMS = BIOMES.length * ROOMS_PER_BIOME;
