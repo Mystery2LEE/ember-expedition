@@ -4,7 +4,7 @@
 
 ## 내려받기
 
-**[Windows용 zip 받기 (0.7.0, 19MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
+**[Windows용 zip 받기 (0.7.0, 24MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
 
 압축을 모두 풀고 폴더 안의 exe를 두 번 클릭합니다. 파란 경고창이 뜨면 "추가 정보 → 실행"을 누릅니다. 파일은 `download` 브랜치에 있습니다.
 
