@@ -5,7 +5,7 @@ import { View, TIERS } from './view.js';
 import { UI, KEYS } from './ui.js';
 import { World, inShape, angd, hyp } from './sim.js';
 import { makeLevel, collide, seat, atDoor, DWELL } from './level.js';
-import { HEROES, HERO_IDS, BIOMES, DOORS, ENEMIES, META, DASH, computeStats, ROOMS_PER_BIOME, DOOR_IDS, MAXP, emberGain, LINK } from './data.js';
+import { HEROES, HERO_IDS, BIOMES, DOORS, ENEMIES, META, DASH, computeStats, ROOMS_PER_BIOME, DOOR_IDS, MAXP, emberGain, LINK, HEAT } from './data.js';
 import { SKILLS, skillCd } from './skills.js';
 import { encWorld, decEnemies, decPlayer, EventRing } from './codec.js';
 import { openNet, VER } from './net.js';
@@ -13,11 +13,13 @@ import { initAudio, setVol, music, play } from './audio.js';
 import { glow } from './stage.js';
 const { sin, cos, min, max, PI } = Math; const $ = s => document.querySelector(s); const Q = new URLSearchParams(location.search);
 const KEY = 'ember-expedition-v1';
-const save = Object.assign({ ember: 0, meta: {}, hero: 'knight', nick: '', opt: {} }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()); save.opt = Object.assign({ m: .8, b: .5, sh: 1, gq: 3, at: 1, ln: 1, ht: 1 }, save.opt); if (!HEROES[save.hero]) save.hero = 'knight';
+const save = Object.assign({ ember: 0, meta: {}, hero: 'knight', nick: '', opt: {}, heat: 0, win: -1 }, (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })()); save.opt = Object.assign({ m: .8, b: .5, sh: 1, gq: 3, at: 1, ln: 1, ht: 1 }, save.opt); if (!HEROES[save.hero]) save.hero = 'knight';
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch { } };
 const S = { hero: save.hero, nick: save.nick, save, net: undefined, lobby: null, guests: [], host: null, roster: [], lobbies: [], err: '',
   // 다시 접속해도 같은 사람임을 알아보는 표. 창마다 다르다
   u: (() => { const f = () => Math.random().toString(36).slice(2, 10); try { return sessionStorage.eu ||= f(); } catch { return f(); } })(),
+  // 고를 수 있는 가장 높은 시련. 깬 단계의 다음까지 열린다
+  get maxHeat() { return min(HEAT.max, max(HEAT.open, (save.win ?? -1) + 1)); }, get heat() { return this.lobby && !this.lobby.host ? this.ht | 0 : max(0, min(this.maxHeat, save.heat | 0)); },
   // 야영지에 모인 사람. 첫 번째가 방장
   get party() { const me = { nick: this.nick, hero: this.hero, me: 1 }; if (!this.lobby) return [me]; if (this.lobby.host) return [me, ...this.guests]; return this.roster.length ? this.roster.map(r => r.u === this.u ? me : r) : [me]; } };
 let view, ui, mode = 'load', game = null, net = null, camp = null;
@@ -80,7 +82,7 @@ class Game {
     Object.assign(this, { host: o.host, co: o.players.length > 1, me: o.me, nicks: o.players.map(p => p.nick), heroes: o.players.map(p => p.hero), metas: o.players.map(p => p.meta || {}), guest: !o.host, enemies: [], doors: null, vote: -1, doorT: 0, broken: new Set(), room: -1, biome: 0, time: 0, duo: 0, frozen: false, acts: [], aseq: 0, cmds: [], cseq: 0, seen: new Set(), aim: { x: 0, z: 0 }, shopOff: false, ended: false });
     this.ctl = new Ctl(this.heroes[this.me]); this.gid = 1 + (Math.random() * 1e6 | 0); this.mates = this.heroes.map((_, i) => ({ l: new Lerp(), seq: 0, cmd: 0, gid: 0, at: performance.now(), acts: [], u: o.players[i].u || '' })); this.lastMsg = performance.now(); this.el = new Map(); this.snaps = [];
     this.players = this.heroes.map((h, i) => ({ hero: h, x: 0, z: 0, a: PI, vx: 0, vz: 0, hp: 1, maxhp: 1, sh: 0, down: false, rev: 0, ult: 0, gold: 0, kills: 0, boons: {}, sk: ['', '', ''], sl: [0, 0, 0], okind: '', offer: null, shop: null, rr: 0, rage: 0, spin: 0, storm: 0, dealt: 0, downs: 0, gone: false, grace: 0, healed: false }));
-    view.me = this.me; if (this.host) { this.w = new World({ seed: o.seed, startRoom: o.room || 0, players: o.players.map((p, i) => ({ hero: p.hero, meta: p.meta, remote: i > 0 })) }); this.ring = new EventRing(); this.enter(); }
+    view.me = this.me; if (this.host) { this.w = new World({ heat: S.heat, seed: o.seed, startRoom: o.room || 0, players: o.players.map((p, i) => ({ hero: p.hero, meta: p.meta, remote: i > 0 })) }); this.ring = new EventRing(); this.heat = this.w.heat; this.enter(); }
     ui.hud(this.heroes[this.me], this.co);
   }
   get modal() { return !!(this.players[this.me].offer || this.shopOpen); }
@@ -92,10 +94,10 @@ class Game {
   cmd(c) { this.cmds.push([++this.cseq, ...c]); if (this.cmds.length > 4) this.cmds.shift(); }
   localHit(s) { let n = 0; for (const e of this.enemies) if (inShape(s, e.x, e.z, e.D.r) && n++ < 5) { view.en.get(e.id)?.a.setFlash(1, .95, .85, .1); view.fx.spark(e.x, 1.1, e.z, 5, 0xffeecc, 9); } if (n) { play('hit', .8, 45); view.hit = max(view.hit, .03); view.fx.kick(.08); } }
   notice(k, a) {
-    if (k === 'clear') { ui.banner('정리 완료', this.clean ? '한 대도 맞지 않아 체력을 10% 회복' : ''); this.clean = 0; play('clear'); } else if (k === 'phase') { ui.toast('보스가 분노했습니다'); play('roar'); } else if (k === 'boss') play('roar'); else if (k === 'tired') play('ready'); else if (k === 'dodge') { if (a === this.me) { this.ctl.edge = LINK.edgeT + .8; const c = this.ctl; view.num(c.x, 2.7, c.z, '회피!', '#ffe27a', 24, ''); view.pl[a] && (view.pl[a].edge = this.ctl.edge); play('ready', .6); } } else if (k === 'clean') { if (a === this.me) this.clean = 1; } else if (k === 'doors') { play('ready'); } else if (k === 'ult' && a !== this.me) ui.toast(`${this.nicks[a] || '동료'}: ${SKILLS[this.players[a]?.sk[2]]?.n || '궁극기'}`, 1400); else if (k === 'self') ui.toast('마지막 불씨로 일어났습니다'); else if (k === 'over' || k === 'win') this.finish(k === 'win');
+    if (k === 'clear') { ui.banner('정리 완료', this.clean ? '한 대도 맞지 않아 체력을 10% 회복' : ''); this.clean = 0; play('clear'); } else if (k === 'phase') { ui.toast(a > 2 ? '보스가 마지막 힘을 쏟아 냅니다' : '보스가 분노했습니다'); play('roar'); } else if (k === 'boss') play('roar'); else if (k === 'tired') play('ready'); else if (k === 'dodge') { if (a === this.me) { this.ctl.edge = LINK.edgeT + .8; const c = this.ctl; view.num(c.x, 2.7, c.z, '회피!', '#ffe27a', 24, ''); view.pl[a] && (view.pl[a].edge = this.ctl.edge); play('ready', .6); } } else if (k === 'clean') { if (a === this.me) this.clean = 1; } else if (k === 'doors') { play('ready'); } else if (k === 'ult' && a !== this.me) ui.toast(`${this.nicks[a] || '동료'}: ${SKILLS[this.players[a]?.sk[2]]?.n || '궁극기'}`, 1400); else if (k === 'self') ui.toast('마지막 불씨로 일어났습니다'); else if (k === 'over' || k === 'win') this.finish(k === 'win');
   }
   handle(ev) { if (ev[0] === 'c') { if (ev[1] === this.me) this.ctl.cd.q = max(0, this.ctl.cd.q - num(ev[2])); } else if (ev[0] === 'n') this.notice(ev[1], ev[2]); else view.event(ev, this); }
-  finish(win) { if (this.ended) return; this.ended = true; menu = false; $('.veil')?.remove(); let em = this.host ? this.w.embers() : num(this.em); em = emberGain(em, save.meta); save.ember += em; store(); play(win ? 'win' : 'down'); music(0); setTimeout(() => { if (game !== this) return; ui.end(this, win, em, this.co); }, 1500); }
+  finish(win) { if (this.ended) return; this.ended = true; menu = false; $('.veil')?.remove(); let em = this.host ? this.w.embers() : num(this.em); em = emberGain(em, save.meta); save.ember += em; if (win) { const h = this.heat | 0; this.opened = h >= (save.win ?? -1) && h + 1 > S.maxHeat && h < HEAT.max ? h + 1 : 0; save.win = max(save.win ?? -1, h); } store(); play(win ? 'win' : 'down'); music(0); setTimeout(() => { if (game !== this) return; ui.end(this, win, em, this.co); }, 1500); }
 
   // 화로의 잿불 항아리까지 더해 내 몫을 받는다
   /* 방장: 규칙을 돌리고 결과를 보낸다 */
@@ -107,7 +109,7 @@ class Game {
     for (const c of Array.isArray(d.q) ? d.q.slice(0, 4) : []) { if (!Array.isArray(c) || num(c[0]) <= M.cmd) continue; M.cmd = c[0]; if (c[3] !== this.room) continue; if (c[1] === 'c') w.choose(i, c[2] | 0); else if (c[1] === 'r') w.reroll(i); } }
   /* 손님: 받은 상태를 화면용으로 푼다 */
   fromHost(d) { this.lastMsg = performance.now(); const o = d.w; if (!o) return; if (o.r !== this.room || o.sid !== this.sid) { this.sid = o.sid; this.room = o.r | 0; this.biome = max(0, min(BIOMES.length - 1, o.b | 0)); this.type = String(o.ty); this.level = makeLevel(o.rs >>> 0, this.biome, this.type, max(1, min(MAXP, o.sz | 0))); this.broken = new Set(); this.snaps = []; this.el.clear(); this.enemies = []; this.off = null; this.enter(); }
-    const now = performance.now() / 1000, tm = num(o.tm), c = tm - now; if (this.lastTm === tm) return; this.lastTm = tm; this.off = this.off == null ? c : max(c, this.off - .002); this.snaps.push({ t: tm, e: decEnemies(o.e) }); if (this.snaps.length > 12) this.snaps.shift(); this.doors = Array.isArray(o.dr) ? o.dr.filter(x => DOORS[x]) : null; this.vote = num(o.v?.[0]); this.doorT = num(o.v?.[1]); this.phase = o.ph; this.time = tm; this.duo = num(o.du); this.em = o.em;
+    const now = performance.now() / 1000, tm = num(o.tm), c = tm - now; if (this.lastTm === tm) return; this.lastTm = tm; this.off = this.off == null ? c : max(c, this.off - .002); this.snaps.push({ t: tm, e: decEnemies(o.e) }); if (this.snaps.length > 12) this.snaps.shift(); this.doors = Array.isArray(o.dr) ? o.dr.filter(x => DOORS[x]) : null; this.vote = num(o.v?.[0]); this.doorT = num(o.v?.[1]); this.phase = o.ph; this.time = tm; this.duo = num(o.du); this.em = o.em; this.heat = num(o.ht) | 0;
     (o.p || []).slice(0, this.players.length).forEach((a, i) => { const q = this.players[i], keep = i === this.me && this.pickT > 0; decPlayer(a, q); if (keep && JSON.stringify(q.offer) === this.pickK) q.offer = null; });
     // P: 자리마다 [방, x, z, 각도, 그 사람의 판 번호, 최근 행동들]
     if (Array.isArray(d.P)) d.P.slice(0, this.players.length).forEach((v, i) => { if (i === this.me || !Array.isArray(v)) return; const M = this.mates[i], [rm, x, z, a, gid] = v.map(num); if (M.gid !== gid) { M.gid = gid; M.seq = 0; } if (rm === this.room) M.l.add(x, z, a);
@@ -116,7 +118,7 @@ class Game {
     if (o.ph === 'over' || o.ph === 'win') this.finish(o.ph === 'win'); }
   interp() { if (!this.snaps.length) return; const t = performance.now() / 1000 + this.off - .1, B = this.snaps; let i = B.length - 1; while (i > 0 && B[i].t > t) i--; const p = B[i], q = B[i + 1]; const src = q || p, k = q ? max(0, min(1, (t - p.t) / (q.t - p.t))) : 1; this.enemies = src.e.filter(e => !this.el.has(e.id)).map(e => { const o = q && p.e.find(v => v.id === e.id); if (!o || hyp(o.x - e.x, o.z - e.z) > 5) return e; return { ...e, x: o.x + (e.x - o.x) * k, z: o.z + (e.z - o.z) * k, a: o.a + angd(e.a, o.a) * k }; }); }
   packet() { const c = this.ctl; if (!this.host) return { n: S.nick, h: S.hero, u: S.u, g: this.gid, s: [this.room, r2(c.x), r2(c.z), r2(c.a), r2(c.inv)], a: this.acts, q: this.cmds };
-    const few = this.players.length > 2 ? 4 : 8, m = { hs: 1, ro: roster(), P: this.players.map((p, i) => i === this.me ? [this.room, r2(c.x), r2(c.z), r2(c.a), this.gid, this.acts.slice(-few)] : p.gone ? 0 : [this.room, r2(p.x), r2(p.z), r2(p.a), this.mates[i].gid, this.mates[i].acts]) };
+    const few = this.players.length > 2 ? 4 : 8, m = { hs: 1, ro: roster(), ht: this.w.heat, P: this.players.map((p, i) => i === this.me ? [this.room, r2(c.x), r2(c.z), r2(c.a), this.gid, this.acts.slice(-few)] : p.gone ? 0 : [this.room, r2(p.x), r2(p.z), r2(p.a), this.mates[i].gid, this.mates[i].acts]) };
     m.w = encWorld(this.w, this.ring, this.pk || .05, new Blob([JSON.stringify(m)]).size); return m; }
 
   frame(dt) {
@@ -159,10 +161,10 @@ const code = () => Array.from({ length: 4 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ'[(Ma
 const recamp = () => { if (mode === 'camp') ui.camp(S); };
 // 자리표 [표, 이름, 영웅]. 순서가 곧 자리 번호이고 0번이 방장이다
 const roster = () => game?.host && game.co ? game.heroes.map((h, i) => [i ? game.mates[i].u : S.u, game.nicks[i], h]) : [[S.u, S.nick, S.hero], ...S.guests.map(g => [g.u, g.nick, g.hero])];
-function hello() { if (S.lobby) net?.send(S.lobby.host ? { hs: 1, ro: roster() } : { n: S.nick, h: S.hero, m: save.meta, u: S.u }); }
+function hello() { if (S.lobby) net?.send(S.lobby.host ? { hs: 1, ro: roster(), ht: S.heat } : { n: S.nick, h: S.hero, m: save.meta, u: S.u }); }
 function err(m) { S.err = m; ui.net(S); setTimeout(() => { if (S.err === m) { S.err = ''; if (mode === 'camp' && !S.lobby) ui.net(S); } }, m.length > 40 ? 15000 : 5000); }
 const H = {
-  hero(h) { S.hero = save.hero = h; store(); hello(); recamp(); }, nick(n) { S.nick = save.nick = n.slice(0, 10); store(); }, buy(k) { const l = save.meta[k] || 0, c = META[k].cost[l]; if (c == null || save.ember < c) return; save.ember -= c; save.meta[k] = l + 1; store(); play('pick'); hello(); }, recamp,
+  hero(h) { S.hero = save.hero = h; store(); hello(); recamp(); }, heat(d) { save.heat = max(0, min(S.maxHeat, S.heat + d)); store(); hello(); recamp(); }, nick(n) { S.nick = save.nick = n.slice(0, 10); store(); }, buy(k) { const l = save.meta[k] || 0, c = META[k].cost[l]; if (c == null || save.ember < c) return; save.ember -= c; save.meta[k] = l + 1; store(); play('pick'); hello(); }, recamp,
   opt(k, v) { save.opt[k] = v; store(); setVol(save.opt.m, save.opt.b); if (k === 'gq') { save.opt.at = 1; store(); gov.set(); } view.shakeOn = save.opt.sh; }, closed() { menu = false; },
   solo() { initAudio(); start({ host: true, me: 0, seed: +Q.get('seed') || (Math.random() * 1e9) | 0, room: +Q.get('room') || 0, players: [{ hero: S.hero, nick: S.nick, meta: save.meta }] }); },
   async host() { if (!net) return; initAudio(); S.err = '방을 만드는 중입니다'; ui.net(S); for (let i = 0; i < 3; i++) { const c = code(); try { await net.hostRoom(c, S.nick); S.err = ''; S.lobby = { code: c, host: true }; S.guests = []; hello(); return recamp(); } catch { } } err(net?.kind === 'p2p' ? '방을 만들지 못했습니다. 방을 찾아 주는 서버에 연결되지 않습니다. 인터넷 연결을 확인해 주세요.' : '방을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.'); },
@@ -198,7 +200,7 @@ function fromGuest(id, d) {
 }
 function fromHost(id, d) {
   const now = performance.now(); if (S.host && S.host.id !== id && S.host.at > now - 6000) return; if (!Array.isArray(d.ro)) return;
-  const ro = d.ro.slice(0, MAXP).map(r => ({ u: String(r?.[0]), nick: String(r?.[1] || '').slice(0, 10), hero: HEROES[r?.[2]] ? r[2] : 'knight' })), me = ro.findIndex(r => r.u === S.u), key = JSON.stringify(ro); S.host = { id, at: now }; if (me >= 0) S.lobby.at = now;
+  const ro = d.ro.slice(0, MAXP).map(r => ({ u: String(r?.[0]), nick: String(r?.[1] || '').slice(0, 10), hero: HEROES[r?.[2]] ? r[2] : 'knight' })), me = ro.findIndex(r => r.u === S.u), key = JSON.stringify(ro); S.host = { id, at: now }; if (me >= 0) S.lobby.at = now; if (S.ht !== (d.ht | 0)) { S.ht = max(0, min(HEAT.max, d.ht | 0)); S.rkey = ''; }
   if (me < 0 && mode === 'camp' && now - S.lobby.at > 5000) { H.leave(); return err(d.w ? '이미 출발한 방입니다. 원정이 끝난 뒤 다시 들어와 주세요.' : '방이 가득 찼습니다. 최대 네 명까지 함께할 수 있습니다.'); }
   if (key !== S.rkey) { S.rkey = key; S.roster = ro; if (!d.w) recamp(); }
   if (!d.w || me < 0) return; const live = d.w.ph !== 'over' && d.w.ph !== 'win';

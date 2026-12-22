@@ -1,5 +1,5 @@
 // 게임 규칙 본체. 화면·네트워크와 무관한 순수 계산이라 node 로도 돌릴 수 있다. 방장만 실행한다.
-import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE } from './data.js';
+import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE } from './data.js';
 import { SKILLS, SKILL_MAX, skillsOf, lvMul } from './skills.js';
 import { makeLevel, collide, flowField, rng, seat, atDoor, DWELL } from './level.js';
 
@@ -22,16 +22,17 @@ export const SHAPES = ['circle', 'cone', 'line', 'ring'];
 export const EANIM = [
   ['Spawn_Ground', 1.0, 0], ['Idle_Combat', 0, 1], ['Walking_D_Skeletons', 0, 1], ['Running_C', 0, 1], ['1H_Melee_Attack_Chop', 1.25, 0], ['2H_Melee_Attack_Chop', 1.9, 0],
   ['2H_Ranged_Aiming', 0, 1], ['2H_Ranged_Shoot', .6, 0], ['Spellcast_Raise', 1.7, 0], ['Spellcast_Shoot', .9, 0], ['Hit_A', .45, 0], ['2H_Melee_Attack_Spinning', .5, 1],
-  ['Taunt_Longer', 2.0, 0], ['1H_Melee_Attack_Jump_Chop', 1.35, 0], ['1H_Melee_Attack_Stab', .8, 0], ['Spellcast_Summon', 2.0, 0], ['2H_Melee_Attack_Slice', 1.7, 0],
+  ['Taunt_Longer', 2.0, 0], ['1H_Melee_Attack_Jump_Chop', 1.35, 0], ['1H_Melee_Attack_Stab', .8, 0], ['Spellcast_Summon', 2.0, 0], ['2H_Melee_Attack_Slice', 1.7, 0], ['Fly', 0, 1],
 ];
 const r2 = v => Math.round(v * 100) / 100;
 
 export class World {
-  constructor({ players, seed = (Math.random() * 1e9) | 0, startRoom = 0 }) {
+  constructor({ players, seed = (Math.random() * 1e9) | 0, startRoom = 0, heat = 0 }) {
+    this.heat = Math.max(0, Math.min(HEAT.max, heat | 0)); this.hs = this.heat >= 9 ? .75 : this.heat >= 5 ? .85 : 1; // hs: 적의 예고 시간 배율
     this.seed = seed; this.R = rng(seed); this.time = 0; this.events = []; this.eid = 1; this.pid = 1; this.tid = 1;
     this.room = startRoom - 1; this.stats = { bosses: 0, elites: 0, duo: 0 };
     this.players = players.map((p, i) => ({ i, hero: p.hero, meta: p.meta || {}, boons: {}, sk: ['', '', ''], sl: [0, 0, 0], want: [], okind: '', x: 0, z: 0, a: 0, inv: 0, grace: 0, hp: 1, sh: 0, down: false, rev: 0, ult: 0, gold: 25 * (p.meta?.gd || 0), offer: null, shop: null,
-      rr: 1 + (p.meta?.rr || 0), self: (p.meta?.rv || 0) + (players.length > 1 ? 0 : 1), rage: 0, spin: 0, storm: 0, edge: 0, dz: 0, brace: 0, lsq: 0, cutAt: 0, qt: [0, 0], nohit: true, kills: 0, dealt: 0, downs: 0, remote: !!p.remote, gone: false, healed: false }));
+      rr: 1 + (p.meta?.rr || 0), self: Math.max(0, (p.meta?.rv || 0) + (players.length > 1 ? 0 : 1) - (this.heat >= 8 ? 1 : 0)), rage: 0, spin: 0, storm: 0, edge: 0, dz: 0, brace: 0, lsq: 0, cutAt: 0, qt: [0, 0], nohit: true, kills: 0, dealt: 0, downs: 0, remote: !!p.remote, gone: false, healed: false }));
     if (startRoom > 0) for (const p of this.players) LEARN.forEach((r, n) => { if (startRoom > r) { const c = skillsOf(p.hero, n); p.sk[n] = c[(this.R() * c.length) | 0]; p.sl[n] = 1; } }); // 도중부터 시작하는 시험용
     for (const p of this.players) { this.restat(p); // 첫 불씨: 고른 등급의 축복 하나로 시작한다
       if (p.meta.sb) { const c = Object.keys(BOONS).filter(id => BOONS[id].hero == null && BOONS[id].sk == null && BOONS[id].el !== 'void' && (!BOONS[id].co || this.co)), id = c[(this.R() * c.length) | 0]; p.boons[id] = Math.min(boonMax(id), p.meta.sb); this.restat(p); }
@@ -46,7 +47,7 @@ export class World {
   get co() { return this.n > 1; }
   pk(k) { return PARTY[k][Math.min(PARTY[k].length, this.n) - 1]; }
   get alive() { return this.players.filter(p => !p.down && !p.gone); }
-  after(t, fn, e) { this.q.push({ t, fn, e }); }
+  after(t, fn, e) { this.q.push({ t: e ? t * this.hs : t, fn, e }); }
 
   nextRoom(type) {
     this.room++; this.type = type; this.enemies = []; this.projs = []; this.q = []; this.zones = []; this.pend = []; this.broken = new Set(); this.doorT = 0; this.vote = -1; this.boss = null; this.ff = [];
@@ -63,9 +64,9 @@ export class World {
   }
   planWaves() {
     const B = BIOMES[this.biome], n = this.room, pool = n === 0 ? ['minion'] : n === 1 ? ['minion', 'minion', 'archer'] : B.pool;
-    const np = this.n; let budget = (11 + Math.min(n, 10) * 3.4 + Math.max(0, n - 10) * 1.8) * this.pk('budget'); const w = n < 1 ? 2 : n > 4 && this.R() < .5 ? 4 : 3;
+    const np = this.n; let budget = (11 + Math.min(n, 10) * 3.4 + Math.max(0, n - 10) * 1.8) * this.pk('budget') * BASE.budget; const w0 = n < 1 ? 2 : n > 4 && this.R() < .5 ? 4 : 3, w = w0 + (this.heat >= 7 ? 1 : 0); budget *= w / w0;
     for (let k = 0; k < w; k++) { let b = budget / w; const list = []; while (b > 0 && list.length < 16 + (np > 2 ? np * 2 : 0)) { const t = pool[(this.R() * pool.length) | 0]; list.push({ t }); b -= ENEMIES[t].cost; } this.waves.push(list); }
-    if (this.type === 'elite') { const c = B.pool.filter(t => t !== 'bomber' && (n > 4 || t !== 'minion')); for (let k = 0; k < (n > 16 ? 3 : n > 7 ? 2 : 1) + (np > 2 ? 1 : 0); k++) this.waves[w - 1].unshift({ t: c[(this.R() * c.length) | 0], af: 1 + (this.R() * 3 | 0) }); }
+    if (this.type === 'elite' || (this.heat >= 2 && n > 1)) { const c = B.pool.filter(t => t !== 'bomber' && (n > 4 || t !== 'minion')); for (let k = 0; k < (this.type === 'elite' ? (n > 16 ? 3 : n > 7 ? 2 : 1) + (np > 2 ? 1 : 0) : 1); k++) this.waves[w - 1].unshift({ t: c[(this.R() * c.length) | 0], af: 1 + (this.R() * 3 | 0) }); }
   }
   spawnWave() {
     const list = this.waves[this.wave++];
@@ -82,9 +83,9 @@ export class World {
   spawn(t, x, z, af = 0) {
     if (this.enemies.length > this.pk('cap')) return null;
     const D = ENEMIES[t];
-    const hp = D.hp * (D.boss ? this.pk('boss') : this.scale() * this.pk('hp')) * (af ? (af === 3 ? 5.2 : 3.8) : 1);
-    const e = { id: this.eid++, t, D, x, z, a: Math.atan2(-x, -z), hp, max: hp, af, r: D.r * (af === 3 ? 1.45 : af ? 1.15 : 1), sp: D.speed * (af === 2 ? 1.45 : 1) * (.92 + this.R() * .16), dmg: D.dmg * (1 + this.room * .06 + Math.max(0, this.room - 13) * .06) * (af ? 1.2 : 1) * this.pk('dmg'),
-      st: 'spawn', wt: D.boss ? 2.2 : 1.0, cd: .3 + this.R() * .8, kx: 0, kz: 0, stun: 0, frz: 0, chl: 0, chs: 0, burn: null, an: D.boss ? 12 : 0, aq: 0, lh: this.players.map(() => -9), dcd: 0, side: this.R() < .5 ? 1 : -1, tele: 0, ph: 1, pat: -1, pc: 0, tired: 0, mk: 0, em: 0 };
+    const hp = D.hp * (D.boss ? 1 : BASE.hp) * (1 + HEAT.hp * this.heat) * (D.boss ? this.pk('boss') : this.scale() * this.pk('hp')) * (af ? (af === 3 ? 5.2 : 3.8) : 1);
+    const e = { id: this.eid++, t, D, x, z, a: Math.atan2(-x, -z), hp, max: hp, af, r: D.r * (af === 3 ? 1.45 : af ? 1.15 : 1), sp: D.speed * (af === 2 ? 1.45 : 1) * (.92 + this.R() * .16), dmg: D.dmg * (1 + this.room * .06 + Math.max(0, this.room - 13) * .06) * (af ? 1.2 : 1) * this.pk('dmg') * BASE.dmg * (1 + HEAT.dmg * this.heat),
+      st: 'spawn', wt: D.boss ? 2.2 : 1.0, cd: .3 + this.R() * .8, kx: 0, kz: 0, stun: 0, frz: 0, chl: 0, chs: 0, burn: null, an: D.boss ? 12 : 0, aq: 0, lh: this.players.map(() => -9), dcd: 0, side: this.R() < .5 ? 1 : -1, tele: 0, ph: D.boss && this.heat >= 6 ? 2 : 1, sig: 0, pat: -1, pc: 0, tired: 0, mk: 0, em: 0 };
     this.enemies.push(e); return e;
   }
   play(e, an) { e.an = an; e.aq = (e.aq + 1) % 80; }
@@ -118,7 +119,7 @@ export class World {
   }
   clear() {
     this.phase = 'clear'; this.pt = this.type === 'boss' ? 2.6 : 1.2; this.projs.forEach(p => this.ev('q', p.id, r2(p.x), r2(p.z))); this.projs = []; this.zones = [];
-    for (const p of this.players) { if (p.gone) continue; if (p.down) this.raise(p, .35); this.heal(p, p.st.regen + p.st.maxhp * (p.nohit ? .1 : .03)); if (p.nohit) this.ev('n', 'clean', p.i); if (this.type === 'boss') this.heal(p, p.st.maxhp * .4); }
+    for (const p of this.players) { if (p.gone) continue; if (p.down) this.raise(p, .35); this.heal(p, p.st.regen + p.st.maxhp * (p.nohit ? .1 : this.heat >= 4 ? 0 : .03)); if (p.nohit) this.ev('n', 'clean', p.i); if (this.type === 'boss') this.heal(p, p.st.maxhp * .4); }
     this.ev('n', 'clear'); if (this.type === 'gold') this.gold(45 + this.room * 7);
     if (this.type === 'boss') this.stats.bosses++;
     if (this.type === 'elite') this.stats.elites++;
@@ -307,7 +308,7 @@ export class World {
   stepZones(dt) { for (const z of [...this.zones]) { z.left -= dt; z.k -= dt; if (z.k <= 0) { z.k = .5; this.strike(z, z.dmg); } if (z.left <= 0) this.zones.splice(this.zones.indexOf(z), 1); } }
 
   /* ───────── 적 ───────── */
-  tele(e, s, t) { const id = this.tid++; this.ev('t', id, SHAPES.indexOf(s.t), r2(s.x), r2(s.z), r2(s.a || 0), r2(s.r), r2(s.t === 'cone' ? s.arc : s.w || 0), r2(t)); if (e) (e.tl || (e.tl = [])).push(id); return id; }
+  tele(e, s, t) { t *= this.hs; const id = this.tid++; this.ev('t', id, SHAPES.indexOf(s.t), r2(s.x), r2(s.z), r2(s.a || 0), r2(s.r), r2(s.t === 'cone' ? s.arc : s.w || 0), r2(t)); if (e) (e.tl || (e.tl = [])).push(id); return id; }
   cancel(e) { if (e.tl?.length) { for (const id of e.tl) this.ev('u', id); e.tl = []; } }
   strike(s, dmg) { for (const p of this.players) if (!p.down && !p.gone && inShape(s, p.x, p.z, HURT)) this.hurt(p, dmg, { ...s }); }
   target(e) { let b = null, bd = 1e9; for (const p of this.alive) { let d = hyp(p.x - e.x, p.z - e.z) - (e.tg === p.i ? 1.5 : 0); if (p.storm > 0) d += 6; if (d < bd) { bd = d; b = p; } } if (b) e.tg = b.i; return b; }
@@ -323,14 +324,14 @@ export class World {
     e.chl = Math.max(0, e.chl - dt); if (!e.chl) e.chs = 0;
     if (e.mk > 0) e.mk -= dt; if (e.em && (e.emt -= dt) <= 0) e.em = 0;
     if (e.kx || e.kz) { e.x += e.kx * dt; e.z += e.kz * dt; const k = Math.exp(-9 * dt); e.kx *= k; e.kz *= k; if (Math.abs(e.kx) + Math.abs(e.kz) < .2) e.kx = e.kz = 0; }
-    if (e.dash) { const d = e.dash; d.t -= dt; e.x += Math.sin(d.a) * d.v * dt; e.z += Math.cos(d.a) * d.v * dt; if (d.t <= 0) e.dash = null; }
+    if (e.dash) { const d = e.dash; d.t -= dt; if (e.D.boss && d.stop && !this.level.isFloor(e.x + Math.sin(d.a) * (e.r + .5), e.z + Math.cos(d.a) * (e.r + .5))) d.t = 0; e.x += Math.sin(d.a) * d.v * dt; e.z += Math.cos(d.a) * d.v * dt; if (d.t <= 0) e.dash = null; }
     collide(this.level, e, e.r * .8, e.D.boss ? this.crush(e) : this.broken);
     if (e.frz > 0) { e.frz -= dt; return; }
     if (e.stun > 0) { e.stun -= dt; if (e.stun <= 0) this.loop(e, 1); return; }
     if (e.st === 'spawn') { e.wt -= dt; if (e.wt <= 0) { e.st = 'chase'; this.loop(e, 1); } return; }
-    if (e.st === 'wind') { e.wt -= dt; if (e.wt <= 0) { e.st = 'chase'; this.loop(e, 1); } return; }
+    if (e.st === 'wind') { e.wt -= dt / this.hs; if (e.wt <= 0) { e.st = 'chase'; this.loop(e, 1); } return; }
     const p = this.target(e); if (!p) { this.loop(e, 1); return; }
-    e.cd -= dt * (e.af === 2 ? 1.4 : 1); const dx = p.x - e.x, dz = p.z - e.z, d = hyp(dx, dz) || .01, a = Math.atan2(dx, dz);
+    e.cd -= dt * (e.af === 2 ? 1.4 : 1) * (this.heat >= 3 ? 1.25 : 1); const dx = p.x - e.x, dz = p.z - e.z, d = hyp(dx, dz) || .01, a = Math.atan2(dx, dz);
     if (e.D.boss) return this.bossAI(e, p, d, a, dt);
     this[e.t](e, p, d, a, dt);
   }
@@ -340,7 +341,7 @@ export class World {
     const m = Math.atan2(v[0], v[1]); this.face(e, m, dt); this.move(e, v[0], v[1], e.sp * sp, dt); this.loop(e, an);
   }
   // 한 사람을 동시에 노리는 적의 수를 묶고, 공격과 공격 사이에 숨 돌릴 틈을 둔다
-  slots(e, n) { const r = e.D.ranged ? 1 : 0, p = this.players[e.tg]; if (!p || this.time < p.qt[r] || p.grace > .9) return false; if (this.enemies.filter(q => q !== e && q.st === 'wind' && q.tg === e.tg && !!q.D.ranged === !!r).length >= n) return false; p.qt[r] = this.time + (r ? .7 : .32); return true; }
+  slots(e, n) { const r = e.D.ranged ? 1 : 0, p = this.players[e.tg]; if (!p || this.time < p.qt[r] || p.grace > .9) return false; if (this.enemies.filter(q => q !== e && q.st === 'wind' && q.tg === e.tg && !!q.D.ranged === !!r).length >= n) return false; p.qt[r] = this.time + (r ? .7 : .32) * (this.heat >= 3 ? .55 : 1); return true; }
   // 물러나기. 열두 방향 중 넓게 트인 쪽을 골라 벽을 끼고 돌아 나온다. 오래 물러나면 멈춰 서서 싸운다
   flee(e, p, d, a, dt) {
     e.fr = (e.fr || 0) + dt; if (e.fr > 1.8) { if (e.fr > 4) e.fr = 0; return this.circle(e, p, d, a, dt); }
@@ -389,12 +390,14 @@ export class World {
 
   /* ───────── 보스 ───────── */
   bossAI(e, p, d, a, dt) {
-    if (e.ph === 1 && e.hp < e.max * .5) { e.ph = 2; e.st = 'wind'; e.wt = 2; this.play(e, 12); this.ev('n', 'phase'); this.after(.9, () => { this.ev('x', 'roar', r2(e.x), r2(e.z), 8); for (const q of this.players) if (hyp(q.x - e.x, q.z - e.z) < 5) this.hurt(q, e.dmg * .4); }, e); e.cd = .4; return; }
+    // 체력 65%, 30% 에서 단계가 오른다. 오를 때마다 그 보스만의 큰 기술(jarlS 등)로 시작한다
+    const ph = e.hp < e.max * .3 ? 3 : e.hp < e.max * .65 ? 2 : 1; if (ph > (e.pp || 1)) { e.pp = ph; e.ph = Math.max(e.ph, ph); e.sig = 1; e.tired = 0; e.st = 'wind'; e.wt = 2; this.play(e, 12); this.ev('n', 'phase', e.pp); this.after(.9, () => { this.ev('x', 'roar', r2(e.x), r2(e.z), 8); for (const q of this.players) if (hyp(q.x - e.x, q.z - e.z) < 5) this.hurt(q, e.dmg * .4); }, e); e.cd = 0; return; }
     if (e.tired > 0) { e.tired -= dt; this.loop(e, 1); if (e.tired <= 0) e.cd = .5; return; }
-    if (e.cd > 0) { const far = e.t === 'necro' || e.t === 'hunter'; if (far && d < 8) this.flee(e, p, d, a, dt); else if (d > (far ? 13 : 3.6)) this.walk(e, p, d, a, dt, 1, e.t === 'king' ? 3 : 2); else { this.face(e, a, dt, 5); this.loop(e, 1); } return; }
+    if (e.cd > 0) { const far = e.t === 'necro' || e.t === 'hunter'; if (far && d < 7) this.flee(e, p, d, a, dt); else if (d > (far ? 13 : 4.2)) this.walk(e, p, d, a, dt, 1, e.t === 'king' ? 3 : 2); else { this.face(e, a, dt, 5); this.loop(e, 1); } return; }
+    if (e.sig) { e.sig = 0; e.a = a; e.cd = Math.max(1.4, this[e.t + 'S'](e, p, d, a) || 0); return; }
     e.a = a; const n = this[e.t + 'P'].length; let k; do k = (this.R() * n) | 0; while (k === e.pat); e.pat = k; const gap = this[e.t + 'P'][k].call(this, e, p, d, a);
-    if (gap == null) { e.cd = 0; return; } e.cd = Math.max(1, gap * 1.3) * (e.ph === 2 ? .85 : 1);
-    if (++e.pc >= (e.ph === 2 ? 6 : 4)) { e.pc = 0; const go = () => { if (e.st === 'wind') return this.after(.1, go, e); e.tired = 2.6; this.play(e, 1); this.ev('n', 'tired'); }; this.after(.2, go, e); } // 몇 번 몰아친 뒤에는 지쳐서 빈틈을 보인다
+    if (gap == null) { e.cd = 0; return; } e.cd = Math.max(.8, gap * 1.2) * [1, .82, .62][e.ph - 1];
+    if (++e.pc >= 4 + e.ph) { e.pc = 0; const go = () => { if (e.st === 'wind') return this.after(.1, go, e); e.tired = this.heat >= 10 ? 1.3 : 2.6; this.play(e, 1); this.ev('n', 'tired'); }; this.after(.2, go, e); } // 몇 번 몰아친 뒤에는 지쳐서 빈틈을 보인다
   }
   // 사라지기 전에 나타날 자리를 바닥에 보여 주고, 나타난 뒤에도 잠깐 쉰다
   blink(e, min, then, rec) { e.st = 'wind'; e.wt = .9 + rec; const s = this.spot(min); this.play(e, 8); this.ev('x', 'portal', r2(s.x), r2(s.z), 2.2); this.after(.9, () => { this.ev('x', 'blink', r2(e.x), r2(e.z), 2); e.x = s.x; e.z = s.z; this.ev('x', 'blink', r2(e.x), r2(e.z), 2); then(); }, e); }
@@ -403,54 +406,86 @@ export class World {
   ring(e, n, off, spd, k = 6) { for (let i = 0; i < n; i++) this.shoot(FOE, k, e.x, e.z, off + i / n * TAU, spd, 3, .32, e.dmg * .75); }
   charge(e, a, wind, len, next) { e.a = a; const s = { t: 'line', x: e.x, z: e.z, a, r: len, w: 1.7 }; this.swing(e, s, wind, 14, 1.15, { rec: .55, fx: 'dash', then: () => { e.dash = { t: .28, a, v: (len - 1) / .28 }; next?.(); } }); }
 
+  // 방을 가로지르는 돌진. 벽에 닿을 때까지 달리고, n 번 되풀이한다. 지나간 자리에서 side 가 옆으로 탄환을 흩뿌린다
+  rush(e, n, w, an, o = {}) { const T = o.wind || .9; e.st = 'wind'; e.wt = n * (T + .75) + .3; const go = () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), L = this.level; let l = 4; while (l < 26 && L.isFloor(e.x + Math.sin(b) * (l + e.r), e.z + Math.cos(b) * (l + e.r))) l += .5; e.a = b; this.play(e, an); const s = { t: 'line', x: e.x, z: e.z, a: b, r: l + 1, w }; this.tele(e, s, T); this.after(T, () => { e.tl = []; this.ev('x', 'dash', r2(e.x), r2(e.z), 2); this.strike(s, e.dmg * 1.2); e.dash = { t: .34, a: b, v: l / .34, stop: 1 }; if (o.side) for (let i = 2; i < l; i += 3) for (const k of [-1, 1]) this.shoot(FOE, o.side, s.x + Math.sin(b) * i, s.z + Math.cos(b) * i, b + k * Math.PI / 2, 6, 1.6, .26, e.dmg * .6); this.after(.4, () => { o.then?.(); if (--n > 0) this.after(.3, go, e); else this.play(e, 1); }, e); }, e); }; go(); }
+  // 숨결. 입에서 뿜는 부채꼴이 from 에서 to 까지 훑고 지나간다
+  breath(e, from, to, m, fx, r = 15, arc = 17 * DEG, step = .22) { e.st = 'wind'; e.wt = 1.1 + m * step + .5; this.play(e, 8); for (let k = 0; k < m; k++) this.after(k * step, () => { const a = from + (to - from) * k / (m - 1), s = { t: 'cone', x: e.x, z: e.z, a, r, arc }; this.tele(e, s, .95); this.after(.95, () => { e.a = a; if (k % 3 === 0) this.play(e, 9); this.ev('x', fx, r2(e.x), r2(e.z), r2(a)); this.strike(s, e.dmg * .85); }, e); }, e); }
+  // 떨어져 나간 두 주먹(손)이 번갈아 내리꽂힌다. n 번, every 초마다
+  fists(e, n, every, r, fx, then) { e.st = 'wind'; e.wt = n * every + 1.6; this.play(e, 1); for (let k = 0; k < n; k++) this.after(.1 + k * every, () => { const A = this.alive, p = A[k % Math.max(1, A.length)]; if (!p) return; const o = k % 2 ? 1.6 : 0, u = this.R() * TAU, s = { t: 'circle', x: r2(p.x + Math.sin(u) * o), z: r2(p.z + Math.cos(u) * o), r }, T = .95; this.ev('x', 'fist', s.x, s.z, k % 2 + Math.round(T * this.hs * 100) / 1000); this.tele(null, s, T); this.after(T, () => { this.ev('x', fx, s.x, s.z, r); this.strike(s, e.dmg * 1.15); then?.(s, k); }, e); }, e); }
+  // 가운데에서 바깥으로 번지는 땅울림. 고리가 지나간 안쪽으로 굴러 들어가면 피한다
+  quakes(e, n, gap = .42) { const x = e.x, z = e.z; for (let k = 0; k < n; k++) this.after(k * gap, () => { const s = k ? { t: 'ring', x, z, r: 4.5 + k * 3.6, w: 4.5 + (k - 1) * 3.6 } : { t: 'circle', x, z, r: 4.5 }; this.tele(null, s, 1); this.after(1, () => { this.ev('x', 'wave', r2(x), r2(z), s.r); this.strike(s, e.dmg * 1.05); }, e); }, e); }
+  // 방의 절반씩 번갈아 불태운다
+  halves(e, n, T = 1.7) { const L = this.level, w = L.W, c = L.ox + (L.W - 1) * 2, f = this.R() < .5 ? 0 : 1; e.st = 'wind'; e.wt = n * T + 1.4; for (let k = 0; k < n; k++) this.after(k * T, () => { this.play(e, 8); const d = (k + f) % 2 ? 1 : -1, s = { t: 'line', x: c + d * w, z: L.oz - 3, a: 0, r: L.H * 4 + 2, w: w - .3 }; this.tele(null, s, T); this.after(T, () => { this.play(e, 9); this.ev('x', 'half', r2(s.x), r2(L.oz + (L.H - 1) * 2), r2(w)); this.strike(s, e.dmg * 1.45); }, e); }, e); }
+  keeperS(e) { this.fists(e, 6 + this.n * 2, .42, 3, 'slam', (s, k) => { if (k % 3 === 2) this.ringAt(s, 8, 7, e.dmg * .6); }); this.adds(e, Array(this.n * 2).fill('minion')); return 1.6; }
+  necroS(e) { const t = this.R() * TAU; this.breath(e, t, t + TAU * (e.pp > 2 ? 1.35 : 1), e.pp > 2 ? 24 : 18, 'soul', 24, 13 * DEG, .2); this.after(1.2, () => this.fists(e, 5 + this.n, .8, 2.8, 'dark'), e); this.after(1.25, () => { e.wt = 5.2; }, e); return 1.8; }
+  hunterS(e) { this.rush(e, e.pp > 2 ? 5 : 4, 2.1, 17, { wind: .8, side: 5 }); return 1.6; }
+  jarlS(e) { const h = e.pp > 2 ? 3 : 2; e.st = 'wind'; e.wt = h * 1.9 + 1.4; for (let k = 0; k < h; k++) this.after(k * 1.9, () => { this.play(e, 13); this.after(.05, () => this.quakes(e, 5, .36), e); }, e); if (e.pp > 2) this.rain(e, 10, 2.4, 1.05, .45, .9, 'frost', 8); return 1.6; }
+  kingS(e) { this.halves(e, e.pp > 2 ? 5 : 3, e.pp > 2 ? 1.5 : 1.75); if (e.pp > 2) this.rain(e, 10, 2.3, 1.1, .6, .9, 'fire', 8); return 1.6; }
+  ringAt(s, n, spd, dmg, k = 6) { const o = this.R() * TAU; for (let i = 0; i < n; i++) this.shoot(FOE, k, s.x + Math.sin(o + i / n * TAU) * s.r * .6, s.z + Math.cos(o + i / n * TAU) * s.r * .6, o + i / n * TAU, spd, 1.5, .28, dmg); }
+
   keeperP = [
+    // 따로 노는 주먹: 두 주먹이 몸에서 떨어져 나가 번갈아 내리꽂힌다
+    function (e) { this.fists(e, (e.ph > 1 ? 6 : 4) + this.n - 1, .55, 2.9, 'slam', (s, k) => { if (e.ph > 2 && k % 2) this.ringAt(s, 6, 7, e.dmg * .55); }); return 1; },
     // 묘비 세우기: 땅에서 솟은 묘비가 잠시 뒤 네 갈래로 갈라진다
-    function (e) { const n = (e.ph === 2 ? 4 : 3) + Math.max(0, this.n - 2), A = this.alive; if (!A.length) return null; e.st = 'wind'; e.wt = 3; this.play(e, 12); for (let k = 0; k < n; k++) { const p = A[k % A.length], o = this.R() * TAU, d = k < A.length ? 0 : 4 + this.R() * 4, c = collide(this.level, { x: p.x + Math.sin(o) * d, z: p.z + Math.cos(o) * d }, 1.2, this.broken), s = { t: 'circle', x: c.x, z: c.z, r: 1.7 }, tw = (k % 2) * Math.PI / 4; this.tele(null, s, 1); this.after(1, () => { this.ev('x', 'grave', r2(c.x), r2(c.z), 1.7); this.strike(s, e.dmg); }, e); this.after(1.5, () => { for (let i = 0; i < 4; i++) this.tele(null, { t: 'line', x: c.x, z: c.z, a: tw + i * Math.PI / 2, r: 8, w: .7 }, 1); this.after(1, () => { for (let i = 0; i < 4; i++) { const l = { t: 'line', x: c.x, z: c.z, a: tw + i * Math.PI / 2, r: 8, w: .7 }; this.ev('x', 'grl', r2(c.x), r2(c.z), r2(l.a)); this.strike(l, e.dmg * .9); } }, e); }, e); } return 1.4; },
-    function (e, p, d, a) { if (d > 6) return null; this.swing(e, { t: 'circle', x: e.x + Math.sin(a) * 4, z: e.z + Math.cos(a) * 4, r: 4.3 }, .95, 5, 1.35, { rec: .8, fx: 'slam', then: () => { if (e.ph === 2) for (let k = -1; k <= 1; k++) { const s = { t: 'line', x: e.x + Math.sin(a) * 4, z: e.z + Math.cos(a) * 4, a: a + k * .6, r: 12, w: .9 }; this.tele(null, s, .55); this.after(.55, () => { this.ev('x', 'crackl', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * .9); }, e); } } }); return .8; },
-    function (e, p, d, a) { if (d > 7) return null; this.swing(e, { t: 'cone', x: e.x, z: e.z, a, r: 6.8, arc: 85 * DEG }, .75, 16, 1, { rec: .45, then: () => { const b = e.ph === 2 && this.target(e); if (b) this.after(.3, () => { const c = Math.atan2(b.x - e.x, b.z - e.z); e.a = c; this.swing(e, { t: 'cone', x: e.x, z: e.z, a: c, r: 6.8, arc: 85 * DEG }, .75, 16, 1, { rec: .5 }); }, e); } }); return .7; },
+    function (e) { const n = (e.ph > 1 ? 4 : 3) + Math.max(0, this.n - 2), A = this.alive; if (!A.length) return null; e.st = 'wind'; e.wt = 3; this.play(e, 12); for (let k = 0; k < n; k++) { const p = A[k % A.length], o = this.R() * TAU, d = k < A.length ? 0 : 4 + this.R() * 4, c = collide(this.level, { x: p.x + Math.sin(o) * d, z: p.z + Math.cos(o) * d }, 1.2, this.broken), s = { t: 'circle', x: c.x, z: c.z, r: 1.7 }, tw = (k % 2) * Math.PI / 4; this.tele(null, s, 1); this.after(1, () => { this.ev('x', 'grave', r2(c.x), r2(c.z), 1.7); this.strike(s, e.dmg); }, e); this.after(1.5, () => { for (let i = 0; i < 4; i++) this.tele(null, { t: 'line', x: c.x, z: c.z, a: tw + i * Math.PI / 2, r: 8, w: .7 }, 1); this.after(1, () => { for (let i = 0; i < 4; i++) { const l = { t: 'line', x: c.x, z: c.z, a: tw + i * Math.PI / 2, r: 8, w: .7 }; this.ev('x', 'grl', r2(c.x), r2(c.z), r2(l.a)); this.strike(l, e.dmg * .9); } }, e); }, e); } return 1.4; },
+    function (e, p, d, a) { if (d > 6) return null; this.swing(e, { t: 'circle', x: e.x + Math.sin(a) * 4, z: e.z + Math.cos(a) * 4, r: 4.3 }, .95, 5, 1.35, { rec: .8, fx: 'slam', then: () => { if (e.ph > 1) for (let k = -1; k <= 1; k++) { const s = { t: 'line', x: e.x + Math.sin(a) * 4, z: e.z + Math.cos(a) * 4, a: a + k * .6, r: 12, w: .9 }; this.tele(null, s, .55); this.after(.55, () => { this.ev('x', 'crackl', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * .9); }, e); } } }); return .8; },
+    function (e, p, d, a) { if (d > 7) return null; this.swing(e, { t: 'cone', x: e.x, z: e.z, a, r: 6.8, arc: 85 * DEG }, .75, 16, 1, { rec: .45, then: () => { const b = e.ph > 1 && this.target(e); if (b) this.after(.3, () => { const c = Math.atan2(b.x - e.x, b.z - e.z); e.a = c; this.swing(e, { t: 'cone', x: e.x, z: e.z, a: c, r: 6.8, arc: 85 * DEG }, .75, 16, 1, { rec: .5 }); }, e); } }); return .7; },
     function (e, p, d, a) { this.charge(e, a, .85, 15); return .8; },
-    function (e, p) { e.st = 'wind'; e.wt = 3.3; this.play(e, 12); this.tele(null, { t: 'circle', x: e.x, z: e.z, r: 4.6 }, .7); this.after(.7, () => { this.play(e, 11); for (let t = 0; t < 2.4; t += .06) this.after(t, () => { const q = this.target(e); if (!q || e.st !== 'wind') return; const b = Math.atan2(q.x - e.x, q.z - e.z), v = e.ph === 2 ? 7 : 5.6; e.x += Math.sin(b) * v * .06; e.z += Math.cos(b) * v * .06; if (Math.round(t / .06) % 5 === 0) this.strike({ t: 'circle', x: e.x, z: e.z, r: 4.2 }, e.dmg * .7); }, e); }, e); return 1.1; },
-    function (e) { e.st = 'wind'; e.wt = 1.5; this.play(e, 12); this.rain(e, e.ph === 2 ? 9 : 6, 2.7, 1.05, .22, 1, 'crack'); if (e.ph === 2 || this.R() < .5) this.adds(e, Array(this.n * 2).fill('minion')); return 1.2; },
+    function (e, p) { e.st = 'wind'; e.wt = 3.3; this.play(e, 12); this.tele(null, { t: 'circle', x: e.x, z: e.z, r: 4.6 }, .7); this.after(.7, () => { this.play(e, 11); for (let t = 0; t < 2.4; t += .06) this.after(t, () => { const q = this.target(e); if (!q || e.st !== 'wind') return; const b = Math.atan2(q.x - e.x, q.z - e.z), v = e.ph > 1 ? 7 : 5.6; e.x += Math.sin(b) * v * .06; e.z += Math.cos(b) * v * .06; if (Math.round(t / .06) % 5 === 0) this.strike({ t: 'circle', x: e.x, z: e.z, r: 4.2 }, e.dmg * .7); }, e); }, e); return 1.1; },
+    function (e) { e.st = 'wind'; e.wt = 1.5; this.play(e, 12); this.rain(e, e.ph > 1 ? 9 : 6, 2.7, 1.05, .22, 1, 'crack'); if (e.ph > 1 || this.R() < .5) this.adds(e, Array(this.n * 2).fill('minion')); return 1.2; },
   ];
   necroP = [
+    // 움켜쥐는 손: 거대한 두 손이 날아와 덮치고, 그 자리에서 혼불이 튄다
+    function (e) { this.fists(e, (e.ph > 1 ? 6 : 4) + this.n - 1, .6, 2.7, 'dark', (s, k) => { if (k % 2 || e.ph > 1) this.ringAt(s, 6, 6.5, e.dmg * .55); }); return 1; },
+    // 혼을 태우는 숨결: 벌린 입에서 나온 보랏빛 불길이 앞을 훑는다
+    function (e, p, d, a) { const k = this.R() < .5 ? 1 : -1; this.breath(e, a - k * 1.1, a + k * 1.1, 8, 'soul', 19, 14 * DEG); return .9; },
     // 죽음의 장막: 방 전체가 어두워지고 등불 하나만 안전하다. 모두 그 안으로 모인다
     function (e) { const A = this.alive; if (!A.length) return null; let x = 0, z = 0; for (const p of A) { x += p.x / A.length; z += p.z / A.length; } const o = this.R() * TAU, q = collide(this.level, { x: x + Math.sin(o) * 6, z: z + Math.cos(o) * 6 }, 3, this.broken); e.st = 'wind'; e.wt = 3.2; this.play(e, 15); const s = { t: 'ring', x: q.x, z: q.z, r: 34, w: 3.6 }, T = 2.4; this.tele(e, s, T); this.ev('x', 'haven', r2(q.x), r2(q.z), T); this.after(T, () => { e.tl = []; this.ev('x', 'dark', r2(e.x), r2(e.z), 9); this.strike(s, e.dmg * 1.5); }, e); return 1.2; },
-    function (e, p, d, a) { e.st = 'wind'; e.wt = 1.8; this.play(e, 9); for (let w = 0; w < (e.ph === 2 ? 4 : 3); w++) this.after(.4 + w * .32, () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), n = 5 + w % 2; e.a = b; for (let k = 0; k < n; k++) this.shoot(FOE, 6, e.x, e.z, b + (k - (n - 1) / 2) * .24, 9.5, 2.4, .32, e.dmg * .75); }, e); return 1; },
-    function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 8); for (let w = 0; w < (e.ph === 2 ? 4 : 2); w++) this.after(.6 + w * .4, () => this.ring(e, 16, w * .2, 7.5), e); return 1; },
-    function (e) { e.st = 'wind'; e.wt = 1.6; this.play(e, 8); this.rain(e, e.ph === 2 ? 12 : 8, 2.9, .95, .2, 1.05, 'dark'); return 1; },
+    function (e, p, d, a) { e.st = 'wind'; e.wt = 1.8; this.play(e, 9); for (let w = 0; w < (e.ph > 1 ? 4 : 3); w++) this.after(.4 + w * .32, () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), n = 5 + w % 2; e.a = b; for (let k = 0; k < n; k++) this.shoot(FOE, 6, e.x, e.z, b + (k - (n - 1) / 2) * .24, 9.5, 2.4, .32, e.dmg * .75); }, e); return 1; },
+    function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 8); for (let w = 0; w < (e.ph > 1 ? 4 : 2); w++) this.after(.6 + w * .4, () => this.ring(e, 16, w * .2, 7.5), e); return 1; },
+    function (e) { e.st = 'wind'; e.wt = 1.6; this.play(e, 8); this.rain(e, e.ph > 1 ? 12 : 8, 2.9, .95, .2, 1.05, 'dark'); return 1; },
     function (e) { this.blink(e, 8, () => { this.play(e, 9); this.after(.7, () => this.ring(e, 10, this.R(), 7.5), e); }, 1.3); return .8; },
-    function (e) { if (this.enemies.length > 3 + this.n * 2) return null; e.st = 'wind'; e.wt = 2.1; this.play(e, 15); const l = e.ph === 2 ? ['warrior', 'archer', 'minion', 'minion'] : ['minion', 'minion', 'minion']; for (let k = 1; k < this.n; k++) l.push('minion', 'archer'); this.after(.8, () => this.adds(e, l), e); return 1.4; },
-    function (e, p, d, a) { e.st = 'wind'; e.wt = 2.6; this.play(e, 8); const n = e.ph === 2 ? 6 : 4, o = this.R() * TAU; for (let w = 0; w < 2; w++) this.after(w * .9, () => { for (let k = 0; k < n; k++) { const s = { t: 'line', x: e.x, z: e.z, a: o + (k + w * .5) / n * TAU, r: 24, w: 1.05 }; this.tele(e, s, .95); this.after(.95, () => { this.ev('x', 'beam', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * 1.1); }, e); } }, e); return .9; },
+    function (e) { if (this.enemies.length > 3 + this.n * 2) return null; e.st = 'wind'; e.wt = 2.1; this.play(e, 15); const l = e.ph > 1 ? ['warrior', 'archer', 'minion', 'minion'] : ['minion', 'minion', 'minion']; for (let k = 1; k < this.n; k++) l.push('minion', 'archer'); this.after(.8, () => this.adds(e, l), e); return 1.4; },
+    function (e, p, d, a) { e.st = 'wind'; e.wt = 2.6; this.play(e, 8); const n = e.ph > 1 ? 6 : 4, o = this.R() * TAU; for (let w = 0; w < 2; w++) this.after(w * .9, () => { for (let k = 0; k < n; k++) { const s = { t: 'line', x: e.x, z: e.z, a: o + (k + w * .5) / n * TAU, r: 24, w: 1.05 }; this.tele(e, s, .95); this.after(.95, () => { this.ev('x', 'beam', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * 1.1); }, e); } }, e); return .9; },
   ];
   kingP = [
-    // 회전하는 불길: 왕을 중심으로 불줄기가 시곗바늘처럼 돈다. 같은 쪽으로 따라 돌거나 줄기 사이로 빠져나간다
-    function (e) { const n = e.ph === 2 ? 3 : 2, m = 13, o = this.R() * TAU, dir = this.R() < .5 ? 1 : -1; e.st = 'wind'; e.wt = 1 + m * .2 + .4; this.play(e, 8); for (let k = 0; k < m; k++) this.after(k * .2, () => { for (let i = 0; i < n; i++) { const s = { t: 'line', x: e.x, z: e.z, a: o + i / n * TAU + dir * k * .16, r: 20, w: .8 }; this.tele(e, s, 1); this.after(1, () => { this.ev('x', 'sweep', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * .9); }, e); } }, e); return 1.1; },
-    function (e, p, d, a) { if (d > 7.5) return null; const hit = (k) => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; e.dash = { t: .12, a: b, v: 14 }; const last = k === 2; this.swing(e, last ? { t: 'circle', x: e.x + Math.sin(b) * 3, z: e.z + Math.cos(b) * 3, r: 5 } : { t: 'cone', x: e.x, z: e.z, a: b, r: 6.6, arc: 70 * DEG }, last ? .9 : .68, last ? 5 : 16, last ? 1.4 : .9, { rec: last ? .8 : .3, fx: last ? 'fire' : null, then: () => { if (!last) this.after(.2, () => hit(k + 1), e); else if (e.ph === 2) this.ring(e, 14, 0, 9, 7); } }); }; hit(0); return .7; },
-    function (e, p) { const X = p.x, Z = p.z; e.st = 'wind'; e.wt = 1.6; this.play(e, 13); const s = { t: 'circle', x: X, z: Z, r: 5 }; this.tele(e, s, .95); const b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z) - 1); e.a = b; this.after(.55, () => { e.dash = { t: .38, a: b, v: L / .38 }; }, e); this.after(.95, () => { e.tl = []; this.ev('x', 'slam', r2(X), r2(Z), 5); this.strike(s, e.dmg * 1.35); this.zone(X, Z, 3.4, e.ph === 2 ? 6 : 4, e.dmg * .35); }, e); return .7; },
-    function (e, p, d, a) { let n = e.ph === 2 ? 3 : 2; const go = () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); this.charge(e, b, n === (e.ph === 2 ? 3 : 2) ? .85 : .7, 14, () => { if (--n > 0) this.after(.42, go, e); }); }; go(); return .9; },
-    function (e) { e.st = 'wind'; e.wt = 2.4; this.play(e, 8); const o = this.R(); for (let w = 0; w < (e.ph === 2 ? 5 : 3); w++) this.after(.6 + w * .36, () => this.ring(e, 18, o + w * .17, 8.5, 7), e); return .9; },
-    function (e) { e.st = 'wind'; e.wt = 1.9; this.play(e, 12); const o = this.R() * TAU; for (let k = 0; k < 4; k++) { const s = { t: 'line', x: e.x, z: e.z, a: o + k * Math.PI / 2, r: 22, w: 1.3 }; this.tele(e, s, 1.05); this.after(1.05, () => { this.ev('x', 'firel', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * 1.1); if (e.ph === 2) for (let i = 2; i < 8; i += 2) this.zone(s.x + Math.sin(s.a) * i * 2, s.z + Math.cos(s.a) * i * 2, 1.8, 3.5, e.dmg * .3); }, e); } this.after(1.05, () => { e.tl = []; }, e); if (e.ph === 2) this.rain(e, 6, 2.6, 1, .25, 1, 'fire'); return 1; },
+    // 화염 숨결: 고개를 돌리며 한 바퀴 가까이 불을 뿜는다. 불길보다 먼저 등 뒤로 돌아간다
+    function (e, p, d, a) { const k = this.R() < .5 ? 1 : -1, w = e.ph > 1 ? 5.4 : 3.6; this.breath(e, a - k * .9, a - k * .9 + k * w, e.ph > 1 ? 16 : 11, 'flame', 18, 17 * DEG); return .9; },
+    // 폭격 비행: 날아올라 가로지르며 바닥에 불을 깐다
+    function (e) { this.rush(e, e.ph, 2.1, 17, { wind: .85, then: () => { const p = this.target(e); if (p) this.zone(p.x, p.z, 2.4, 3.5, e.dmg * .3); } }); return .9; },
+    function (e, p, d, a) { if (d > 7.5) return null; const hit = (k) => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; e.dash = { t: .12, a: b, v: 14 }; const last = k === 2; this.swing(e, last ? { t: 'circle', x: e.x + Math.sin(b) * 3, z: e.z + Math.cos(b) * 3, r: 5 } : { t: 'cone', x: e.x, z: e.z, a: b, r: 6.6, arc: 70 * DEG }, last ? .9 : .68, last ? 5 : 16, last ? 1.4 : .9, { rec: last ? .8 : .3, fx: last ? 'fire' : null, then: () => { if (!last) this.after(.2, () => hit(k + 1), e); else if (e.ph > 1) this.ring(e, 14, 0, 9, 7); } }); }; hit(0); return .7; },
+    function (e, p) { const X = p.x, Z = p.z; e.st = 'wind'; e.wt = 1.6; this.play(e, 13); const s = { t: 'circle', x: X, z: Z, r: 5 }; this.tele(e, s, .95); const b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z) - 1); e.a = b; this.after(.55, () => { e.dash = { t: .38, a: b, v: L / .38 }; }, e); this.after(.95, () => { e.tl = []; this.ev('x', 'slam', r2(X), r2(Z), 5); this.strike(s, e.dmg * 1.35); this.zone(X, Z, 3.4, e.ph > 1 ? 6 : 4, e.dmg * .35); }, e); return .7; },
+    function (e, p, d, a) { let n = e.ph > 1 ? 3 : 2; const go = () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); this.charge(e, b, n === (e.ph > 1 ? 3 : 2) ? .85 : .7, 14, () => { if (--n > 0) this.after(.42, go, e); }); }; go(); return .9; },
+    function (e) { e.st = 'wind'; e.wt = 2.4; this.play(e, 8); const o = this.R(); for (let w = 0; w < (e.ph > 1 ? 5 : 3); w++) this.after(.6 + w * .36, () => this.ring(e, 18, o + w * .17, 8.5, 7), e); return .9; },
+    function (e) { e.st = 'wind'; e.wt = 1.9; this.play(e, 12); const o = this.R() * TAU; for (let k = 0; k < 4; k++) { const s = { t: 'line', x: e.x, z: e.z, a: o + k * Math.PI / 2, r: 22, w: 1.3 }; this.tele(e, s, 1.05); this.after(1.05, () => { this.ev('x', 'firel', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg * 1.1); if (e.ph > 1) for (let i = 2; i < 8; i += 2) this.zone(s.x + Math.sin(s.a) * i * 2, s.z + Math.cos(s.a) * i * 2, 1.8, 3.5, e.dmg * .3); }, e); } this.after(1.05, () => { e.tl = []; }, e); if (e.ph > 1) this.rain(e, 6, 2.6, 1, .25, 1, 'fire'); return 1; },
   ];
   // 화살비가 쓸고 가는 줄. a 방향으로 나란한 줄 n 개를 gap 간격으로 깐다
   lanes(e, a, n, gap, off, wind) { const px = Math.cos(a), pz = -Math.sin(a), R = 30; for (let k = 0; k < n; k++) { const q = (k - (n - 1) / 2) * gap + off, s = { t: 'line', x: px * q - Math.sin(a) * R / 2, z: pz * q - Math.cos(a) * R / 2, a, r: R, w: .85 }; this.tele(null, s, wind); this.after(wind, () => { this.shoot(FOE, 5, s.x, s.z, a, 60, .5, 0, 0); this.strike(s, e.dmg * .9); }, e); } }
   hunterP = [
-    function (e, p, d, a) { e.st = 'wind'; e.wt = e.ph === 2 ? 2.7 : 1.6; for (let w = 0; w < (e.ph === 2 ? 2 : 1); w++) this.after(w * 1.15, () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), n = 5 + w * 2; e.a = b; this.play(e, 6); for (let k = 0; k < n; k++) this.tele(e, { t: 'line', x: e.x, z: e.z, a: b + (k - (n - 1) / 2) * .2, r: 20, w: .32 }, .8); this.after(.8, () => { e.tl = []; this.play(e, 7); for (let k = 0; k < n; k++) this.shoot(FOE, 5, e.x + Math.sin(b), e.z + Math.cos(b), b + (k - (n - 1) / 2) * .2, 24, .9, .25, e.dmg * .95); }, e); }, e); return .8; },
-    function (e) { e.st = 'wind'; e.wt = 1.5; this.play(e, 12); this.rain(e, e.ph === 2 ? 13 : 9, 2.5, 1.0, .17, 1.05, 'bomb', 9); return 1; },
+    // 내리꽂는 활공: 날아올라 방을 가로지르고, 지나간 자리에서 깃털이 양옆으로 쏟아진다
+    function (e) { this.rush(e, e.ph, 2, 17, { side: 5 }); return 1; },
+    function (e, p, d, a) { e.st = 'wind'; e.wt = e.ph > 1 ? 2.7 : 1.6; for (let w = 0; w < (e.ph > 1 ? 2 : 1); w++) this.after(w * 1.15, () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), n = 5 + w * 2; e.a = b; this.play(e, 6); for (let k = 0; k < n; k++) this.tele(e, { t: 'line', x: e.x, z: e.z, a: b + (k - (n - 1) / 2) * .2, r: 20, w: .32 }, .8); this.after(.8, () => { e.tl = []; this.play(e, 7); for (let k = 0; k < n; k++) this.shoot(FOE, 5, e.x + Math.sin(b), e.z + Math.cos(b), b + (k - (n - 1) / 2) * .2, 24, .9, .25, e.dmg * .95); }, e); }, e); return .8; },
+    function (e) { e.st = 'wind'; e.wt = 1.5; this.play(e, 12); this.rain(e, e.ph > 1 ? 13 : 9, 2.5, 1.0, .17, 1.05, 'bomb', 9); return 1; },
     // 덫 깔기: 발치와 길목에 덫을 흩뿌린다. 남아 있는 동안 디딜 곳이 줄어든다
-    function (e) { const n = (e.ph === 2 ? 12 : 8) + this.n * 2, A = this.alive; if (!A.length) return null; e.st = 'wind'; e.wt = 1.8; this.play(e, 4); for (let k = 0; k < n; k++) { const p = A[k % A.length], o = this.R() * TAU, d = k < A.length ? 1.5 : 3 + this.R() * 8, c = collide(this.level, { x: p.x + Math.sin(o) * d, z: p.z + Math.cos(o) * d }, 1, this.broken), s = { t: 'circle', x: c.x, z: c.z, r: 1.3 }; this.after(k * .05, () => { this.tele(null, s, 1); this.after(1, () => { this.zones.push({ ...s, left: 7, dmg: e.dmg * .7, k: 0 }); this.ev('z', r2(s.x), r2(s.z), s.r, 7, -2); }, e); }, e); } return 1; },
-    function (e) { const m = e.ph === 2 ? 16 : 10; e.st = 'wind'; e.wt = .6 + m * .16; this.play(e, 6); for (let k = 0; k < m; k++) this.after(.6 + k * .16, () => { const q = this.alive[(k / 3 | 0) % Math.max(1, this.alive.length)]; if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; if (k % 3 === 0) this.play(e, 7); this.shoot(FOE, 5, e.x + Math.sin(b), e.z + Math.cos(b), b + (this.R() - .5) * .22, 13, 1.7, .25, e.dmg * .6); }, e); return 1; },
-    function (e) { e.st = 'wind'; e.wt = 2.4; this.play(e, 8); const a = this.R() < .5 ? 0 : Math.PI / 2, n = a ? 7 : 9; this.after(.3, () => this.lanes(e, a, n, 4.4, 0, 1.05), e); this.after(1.35, () => this.lanes(e, a, n, 4.4, 2.2, .95), e); if (e.ph === 2) this.after(2.3, () => this.lanes(e, a ? 0 : Math.PI / 2, n, 4.4, 0, 1), e); return 1.3; },
-    function (e) { if (this.enemies.length > 2 + this.n * 2) return null; this.blink(e, 9, () => { this.play(e, 15); const l = e.ph === 2 ? ['stalker', 'archer'] : ['archer']; for (let k = 1; k < this.n; k++) l.push('stalker'); this.adds(e, l); }, 1.2); return .8; },
+    function (e) { const n = (e.ph > 1 ? 12 : 8) + this.n * 2, A = this.alive; if (!A.length) return null; e.st = 'wind'; e.wt = 1.8; this.play(e, 4); for (let k = 0; k < n; k++) { const p = A[k % A.length], o = this.R() * TAU, d = k < A.length ? 1.5 : 3 + this.R() * 8, c = collide(this.level, { x: p.x + Math.sin(o) * d, z: p.z + Math.cos(o) * d }, 1, this.broken), s = { t: 'circle', x: c.x, z: c.z, r: 1.3 }; this.after(k * .05, () => { this.tele(null, s, 1); this.after(1, () => { this.zones.push({ ...s, left: 7, dmg: e.dmg * .7, k: 0 }); this.ev('z', r2(s.x), r2(s.z), s.r, 7, -2); }, e); }, e); } return 1; },
+    function (e) { const m = e.ph > 1 ? 16 : 10; e.st = 'wind'; e.wt = .6 + m * .16; this.play(e, 6); for (let k = 0; k < m; k++) this.after(.6 + k * .16, () => { const q = this.alive[(k / 3 | 0) % Math.max(1, this.alive.length)]; if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; if (k % 3 === 0) this.play(e, 7); this.shoot(FOE, 5, e.x + Math.sin(b), e.z + Math.cos(b), b + (this.R() - .5) * .22, 13, 1.7, .25, e.dmg * .6); }, e); return 1; },
+    function (e) { e.st = 'wind'; e.wt = 2.4; this.play(e, 8); const a = this.R() < .5 ? 0 : Math.PI / 2, n = a ? 7 : 9; this.after(.3, () => this.lanes(e, a, n, 4.4, 0, 1.05), e); this.after(1.35, () => this.lanes(e, a, n, 4.4, 2.2, .95), e); if (e.ph > 1) this.after(2.3, () => this.lanes(e, a ? 0 : Math.PI / 2, n, 4.4, 0, 1), e); return 1.3; },
+    function (e) { if (this.enemies.length > 2 + this.n * 2) return null; this.blink(e, 9, () => { this.play(e, 15); const l = e.ph > 1 ? ['stalker', 'archer'] : ['archer']; for (let k = 1; k < this.n; k++) l.push('stalker'); this.adds(e, l); }, 1.2); return .8; },
   ];
   jarlP = [
+    // 땅울림: 앞발로 내리찍은 충격이 고리로 번져 나간다
+    function (e) { e.st = 'wind'; e.wt = 3.4; this.play(e, 13); this.after(.1, () => this.quakes(e, e.ph > 1 ? 5 : 4), e); return .9; },
+    // 눈보라 숨결
+    function (e, p, d, a) { const k = this.R() < .5 ? 1 : -1; this.breath(e, a - k * 1.2, a + k * 1.2, 8, 'chillb', 15, 16 * DEG); return .9; },
     // 안쪽이 먼저 얼고 바깥이 따라 언다. 안으로 파고들거나 밖으로 빠져야 한다
-    function (e) { e.st = 'wind'; const h = e.ph === 2 ? 3 : 2; e.wt = .9 + h * .85; this.play(e, 8); const x = e.x, z = e.z, first = this.R() < .5; for (let k = 0; k < h; k++) { const inn = (k % 2 === 0) === first, s = inn ? { t: 'circle', x, z, r: 6.4 } : { t: 'ring', x, z, r: 15, w: 5.6 }; this.after(.1 + k * .85, () => { this.tele(null, s, 1); this.after(1, () => { this.ev('x', inn ? 'frost' : 'nova', r2(x), r2(z), inn ? 6.4 : 13); this.strike(s, e.dmg * 1.15); }, e); }, e); } return .9; },
-    function (e, p, d, a) { const go = (b, n, off) => { for (let k = 0; k < n; k++) { const s = { t: 'line', x: e.x, z: e.z, a: b + (k - (n - 1) / 2) * .42 + off, r: 17, w: 1.05 }; this.tele(e, s, .9); this.after(.9, () => { this.ev('x', 'icel', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg); }, e); } }; e.st = 'wind'; e.wt = 2.4; this.play(e, 5); go(a, 5, 0); this.after(.95, () => { this.play(e, 5); go(a, 6, 0); }, e); if (e.ph === 2) this.after(1.9, () => go(a + Math.PI, 5, 0), e); return .9; },
-    function (e) { let n = e.ph === 2 ? 3 : 2; e.st = 'wind'; e.wt = n * 1.25 + .3; const go = () => { const p = this.target(e); if (!p) return; const X = p.x, Z = p.z, b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z) - 1); e.a = b; this.play(e, 13); this.tele(null, { t: 'circle', x: X, z: Z, r: 4.6 }, .9); this.after(.5, () => { e.dash = { t: .36, a: b, v: L / .36 }; }, e); this.after(.9, () => { this.ev('x', 'frost', r2(X), r2(Z), 4.6); this.strike({ t: 'circle', x: X, z: Z, r: 4.6 }, e.dmg * 1.25); if (e.ph === 2) for (let k = 0; k < 8; k++) this.shoot(FOE, 8, X, Z, k / 8 * TAU, 7.5, 1.6, .3, e.dmg * .6); if (--n > 0) this.after(.35, go, e); }, e); }; go(); return .9; },
-    function (e) { e.st = 'wind'; e.wt = 1.7; this.play(e, 12); this.rain(e, e.ph === 2 ? 14 : 10, 2.6, 1.0, .18, 1, 'frost', 8); return 1.1; },
-    function (e) { e.st = 'wind'; e.wt = 3.2; this.play(e, 12); this.tele(null, { t: 'circle', x: e.x, z: e.z, r: 4.8 }, .7); this.after(.7, () => { this.play(e, 11); for (let t = 0; t < 2.4; t += .06) this.after(t, () => { const q = this.target(e); if (!q || e.st !== 'wind') return; const b = Math.atan2(q.x - e.x, q.z - e.z), v = e.ph === 2 ? 7.4 : 6.2, k = Math.round(t / .06); e.x += Math.sin(b) * v * .06; e.z += Math.cos(b) * v * .06; if (k % 5 === 0) this.strike({ t: 'circle', x: e.x, z: e.z, r: 4.3 }, e.dmg * .7); if (e.ph === 2 && k % 8 === 0) for (let i = 0; i < 3; i++) this.shoot(FOE, 8, e.x, e.z, k * .13 + i / 3 * TAU, 7.5, 1.5, .28, e.dmg * .55); }, e); }, e); return 1.1; },
-    function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 8); const o = this.R() * TAU; for (let w = 0; w < (e.ph === 2 ? 5 : 3); w++) this.after(.6 + w * .4, () => this.ring(e, 16, o + w * .196, 7.8, 8), e); return 1; },
+    function (e) { e.st = 'wind'; const h = e.ph > 1 ? 3 : 2; e.wt = .9 + h * .85; this.play(e, 8); const x = e.x, z = e.z, first = this.R() < .5; for (let k = 0; k < h; k++) { const inn = (k % 2 === 0) === first, s = inn ? { t: 'circle', x, z, r: 6.4 } : { t: 'ring', x, z, r: 15, w: 5.6 }; this.after(.1 + k * .85, () => { this.tele(null, s, 1); this.after(1, () => { this.ev('x', inn ? 'frost' : 'nova', r2(x), r2(z), inn ? 6.4 : 13); this.strike(s, e.dmg * 1.15); }, e); }, e); } return .9; },
+    function (e, p, d, a) { const go = (b, n, off) => { for (let k = 0; k < n; k++) { const s = { t: 'line', x: e.x, z: e.z, a: b + (k - (n - 1) / 2) * .42 + off, r: 17, w: 1.05 }; this.tele(e, s, .9); this.after(.9, () => { this.ev('x', 'icel', r2(s.x), r2(s.z), r2(s.a)); this.strike(s, e.dmg); }, e); } }; e.st = 'wind'; e.wt = 2.4; this.play(e, 5); go(a, 5, 0); this.after(.95, () => { this.play(e, 5); go(a, 6, 0); }, e); if (e.ph > 1) this.after(1.9, () => go(a + Math.PI, 5, 0), e); return .9; },
+    function (e) { let n = e.ph > 1 ? 3 : 2; e.st = 'wind'; e.wt = n * 1.25 + .3; const go = () => { const p = this.target(e); if (!p) return; const X = p.x, Z = p.z, b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z) - 1); e.a = b; this.play(e, 13); this.tele(null, { t: 'circle', x: X, z: Z, r: 4.6 }, .9); this.after(.5, () => { e.dash = { t: .36, a: b, v: L / .36 }; }, e); this.after(.9, () => { this.ev('x', 'frost', r2(X), r2(Z), 4.6); this.strike({ t: 'circle', x: X, z: Z, r: 4.6 }, e.dmg * 1.25); if (e.ph > 1) for (let k = 0; k < 8; k++) this.shoot(FOE, 8, X, Z, k / 8 * TAU, 7.5, 1.6, .3, e.dmg * .6); if (--n > 0) this.after(.35, go, e); }, e); }; go(); return .9; },
+    function (e) { e.st = 'wind'; e.wt = 1.7; this.play(e, 12); this.rain(e, e.ph > 1 ? 14 : 10, 2.6, 1.0, .18, 1, 'frost', 8); return 1.1; },
+    // 폭주: 벽에서 벽으로 들이받는다. 부딪히면 고드름이 떨어진다
+    function (e) { this.rush(e, e.ph > 1 ? 3 : 2, 2.3, 17, { then: () => this.rain(e, e.ph > 1 ? 5 : 3, 2.1, .9, .1, .9, 'frost', 8) }); return 1; },
+    function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 8); const o = this.R() * TAU; for (let w = 0; w < (e.ph > 1 ? 5 : 3); w++) this.after(.6 + w * .4, () => this.ring(e, 16, o + w * .196, 7.8, 8), e); return 1; },
   ];
   // 깊은 구역일수록 방 하나의 잿불이 많다
-  embers() { const done = this.room + (this.phase === 'win' ? 1 : 0); let v = 0; for (let r = 0; r < done; r++) v += 6 + 2 * ((r / ROOMS_PER_BIOME) | 0); for (let b = 0; b < this.stats.bosses; b++) v += 25 + b * 10; return Math.round(v + this.stats.elites * 5 + Math.min(60, this.stats.duo * .3) + (this.phase === 'win' ? 150 : 0)); }
+  embers() { const done = this.room + (this.phase === 'win' ? 1 : 0); let v = 0; for (let r = 0; r < done; r++) v += 6 + 2 * ((r / ROOMS_PER_BIOME) | 0); for (let b = 0; b < this.stats.bosses; b++) v += 25 + b * 10; return Math.round((v + this.stats.elites * 5 + Math.min(60, this.stats.duo * .3) + (this.phase === 'win' ? 150 : 0)) * (1 + HEAT.em * this.heat)); }
 }

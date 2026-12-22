@@ -1,0 +1,3 @@
+// 보스 방 한 장을 그리는 시간. node bperf.mjs 8124 8123
+import {pair} from './pair.mjs';for(let k=0;k<2;k++)for(const port of process.argv.slice(2)){const {b,a}=await pair(+port,'&room=24',1);await a.evaluate(()=>{delete __g.view.post.render;__g.H.solo()});await a.waitForFunction(()=>__g.game?.enemies?.length,null,{timeout:15000});
+const r=await a.evaluate(async()=>{await new Promise(r=>setTimeout(r,2500));const v=__g.view,gl=v.r.getContext(),px=new Uint8Array(4),T=[];for(let i=0;i<14;i++){const t=performance.now();v.render(0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);T.push(performance.now()-t)}T.sort((a,b)=>a-b);return T[7].toFixed(0)+'ms'});console.log(port,r,a.errs.slice(0,2));await b.close()}

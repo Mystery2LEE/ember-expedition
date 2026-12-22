@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../lib/jsm/utils/BufferGeometryUtils.js';
-import { GEAR } from './gear.js';
+import { BOSS } from './bosses.js';
 import { clone as skClone } from '../lib/jsm/utils/SkeletonUtils.js';
 
 const FILES = ['knight', 'barbarian', 'mage', 'rogue', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'anims_hero', 'anims_skel', 'props_dungeon', 'props_grave', 'props_weapon'];
@@ -22,13 +22,10 @@ export async function loadAssets(onProg) {
   const W = n => A.props[n];
   A.chars.knight = proto(got.knight, 'hero'); A.chars.barbarian = proto(got.barbarian, 'hero', n => !/Round_Shield/.test(n)); A.chars.mage = proto(got.mage, 'hero'); A.chars.rogue = proto(got.rogue, 'hero');
   A.chars.knight = proto(got.knight, 'hero', n => !/2H_Sword/.test(n));
-  A.chars.king = proto(got.knight, 'hero', n => !/1H_Sword|Shield/.test(n));
   A.chars.sk_minion = proto(got.sk_minion, 'skel', null, [['handslotr', W('Skeleton_Blade')]]);
   A.chars.sk_minion_bomb = proto(got.sk_minion, 'skel', null, [['handslotr', W('smokebomb'), 2.6]]);
   A.chars.sk_warrior = proto(got.sk_warrior, 'skel', null, [['handslotr', W('Skeleton_Axe')], ['handslotl', W('Skeleton_Shield_Large_A')]]);
-  A.chars.b_keeper = { ...proto(got.sk_warrior, 'skel'), gear: GEAR.keeper };
-  A.chars.b_necro = { ...proto(got.sk_mage, 'skel', null, [['handslotr', W('Skeleton_Staff'), 1.15]]), gear: GEAR.necro }; A.chars.b_hunter = { ...proto(got.sk_rogue, 'skel', null, [['handslotr', W('Skeleton_Crossbow'), 1.3]]), gear: GEAR.hunter };
-  A.chars.b_jarl = { ...proto(got.barbarian, 'hero', n => !/Round_Shield|Hat/.test(n)), gear: GEAR.jarl }; A.chars.king.gear = GEAR.king;
+  for (const id in BOSS) A.chars[id] = { boss: BOSS[id] };
   A.chars.sk_rogue = proto(got.sk_rogue, 'skel', null, [['handslotr', W('Skeleton_Crossbow')]]);
   A.chars.sk_stalker = proto(got.sk_rogue, 'skel', null, [['handslotr', W('dagger')], ['handslotl', W('dagger')]]);
   A.chars.sk_mage = proto(got.sk_mage, 'skel', null, [['handslotr', W('Skeleton_Staff')]]);
@@ -74,9 +71,9 @@ function proto(gltf, rig, keep, attach = []) {
 }
 
 /* 캐릭터 재질: 피격 번쩍임, 테두리 빛, 색조, 사라짐 */
-export function charMat(map) {
+export function charMat(map, o = {}) {
   const u = { uFlash: { value: new THREE.Vector4(1, 1, 1, 0) }, uRim: { value: new THREE.Color(0x6f86c9) }, uTint: { value: new THREE.Color(1, 1, 1) }, uDis: { value: 0 }, uGlow: { value: new THREE.Color(2.6, 1.9, .5) }, uHeat: { value: 0 } };
-  const m = new THREE.MeshLambertMaterial({ map }); m.userData.u = u;
+  const m = new THREE.MeshLambertMaterial({ map, ...o }); m.userData.u = u;
   m.onBeforeCompile = s => { Object.assign(s.uniforms, u);
     s.vertexShader = 'attribute float aGlow; varying float vGlow; varying vec3 vObj;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vGlow=aGlow; vObj=position;');
     s.fragmentShader = 'uniform vec4 uFlash; uniform vec3 uRim,uTint,uGlow; uniform float uDis,uHeat; varying float vGlow; varying vec3 vObj;\nfloat h3(vec3 p){p=fract(p*.3183+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\nfloat n3(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n' + s.fragmentShader
@@ -96,7 +93,6 @@ export class Actor {
     this.model.traverse(o => { if (o.isSkinnedMesh) this.body = o; if (o.isBone || o.name) this.bones[o.name] = o; });
     this.mat = charMat(P.map); this.u = this.mat.userData.u; this.body.material = this.mat; this.body.castShadow = true; this.body.receiveShadow = true; this.body.frustumCulled = false; this.ex = [];
     for (const [bn, p, sc] of P.extra) { const m = new THREE.Mesh(p.geo, envMat(p.map)); m.scale.setScalar(sc); m.castShadow = true; this.bones[bn]?.add(m); this.ex.push(m); }
-    if (P.gear) { this.tick = P.gear((bn, m) => this.bones[bn]?.add(m), this.model); this.gt = 0; }
     this.mixer = new THREE.AnimationMixer(this.model); this.clips = A.clips[P.rig]; this.cur = { up: null, lo: null }; this.acts = {}; this.busy = 0; this.flash = 0;
   }
   has(n) { return !!this.clips[n]; }
@@ -109,10 +105,10 @@ export class Actor {
   // 한 번 재생. dur 초에 맞춰 속도를 조절한다. lo 가 거짓이면 다리는 계속 달린다
   once(name, dur, lo = true, fade = .06) { const c = this.clips[name]; if (!c) return; const o = { ts: c.dur / dur, loop: false, fade, restart: true }; this.layer('up', name, o); if (lo) this.layer('lo', name, o); this.busy = dur; this.busyLo = lo; }
   setFlash(r, g, b, t = .1, k = .85) { this.flashK = k; this.u.uFlash.value.set(r, g, b, k); this.flash = this.flashT = t; }
-  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } this.mixer.update(dt); this.tick?.(this.gt += dt); }
+  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } this.mixer.update(dt); }
   reset() { this.mixer.stopAllAction(); this.cur = { up: null, lo: null }; this.busy = 0; this.u.uDis.value = 0; this.u.uFlash.value.w = 0; this.u.uHeat.value = 0; this.u.uTint.value.set(1, 1, 1); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.visible = true; this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.ex.forEach(m => m.visible = true); }
 }
 const pool = {};
-export function getActor(id) { const a = pool[id]?.pop() || new Actor(id); a.reset(); return a; }
+export function getActor(id) { const B = A.chars[id].boss, a = pool[id]?.pop() || (B ? new B(id, charMat(null, { vertexColors: true, flatShading: true, side: THREE.DoubleSide })) : new Actor(id)); a.reset(); return a; }
 export function freeActor(a) { a.root.removeFromParent(); (pool[a.id] || (pool[a.id] = [])).push(a); }
 export function propMesh(n) { const p = A.props[n]; const m = new THREE.Mesh(p.geo, p.mat); m.castShadow = m.receiveShadow = true; return m; }

@@ -104,6 +104,11 @@ export const POTION = { n: '따뜻한 수프', d: '체력을 최대 체력의 35
 export const shopPrice = (r, room, co, meta = {}) => Math.round(SHOP.base[r] * (1 + room * SHOP.room) * (co ? SHOP.co : 1) * (1 - .04 * (meta.sp || 0)) / 5) * 5;
 // 함께하는 인원(1~4)에 따라 달라지는 값. budget: 적의 수, hp·boss: 체력, dmg: 피해, gold: 금화 한 번에 받는 양(적이 많아진 만큼 줄인다), cap: 동시에 나오는 적
 export const MAXP = 4;
+// 시련: 출발 전에 고르는 난이도. 단계마다 적이 강해지고(hp, dmg), 아래 규칙이 차례로 더해진다. 얻는 잿불도 단계마다 em 만큼 는다
+export const HEAT = { max: 10, open: 3, hp: .14, dmg: .08, em: .2, rules: [
+  '기본 난이도입니다', '모든 적의 체력과 피해가 오릅니다', '보통 방에도 정예가 섞여 나옵니다', '적이 더 자주 공격합니다', '방을 정리해도 체력이 저절로 차지 않습니다', '적의 공격 예고가 15% 짧아집니다',
+  '보스가 처음부터 2단계로 싸웁니다', '방마다 적이 한 번 더 몰려옵니다', '마지막 불씨가 한 번 줄어듭니다', '적의 공격 예고가 25% 짧아집니다', '보스가 지쳐도 빈틈이 절반으로 줄어듭니다'] };
+export const BASE = { hp: 1.12, dmg: 1.14, budget: 1.06 };
 export const PARTY = { budget: [1, 1.4, 1.95, 2.5], hp: [1, 1.4, 1.95, 2.5], boss: [1, 1.8, 3.1, 4.5], dmg: [.88, 1.02, 1.24, 1.42], gold: [1, 1, .76, .62], cap: [34, 34, 40, 46] };
 export const PCOL = ['#fff2d8', '#7af0b8', '#6fb8ff', '#c9a0ff']; // 자리별 이름과 고리 색. 붉은 계열은 적만 쓴다
 export const MINE = 0xffd23d, FOEC = 0xff2038; // 내 고리는 늘 금색, 적과 적의 공격은 늘 붉은색
@@ -156,11 +161,11 @@ export const ENEMIES = {
   stalker: { i: 5, n: '그림자 해골', model: 'sk_rogue', scale: 1.02, hp: 72, speed: 5.0, r: .6, dmg: 16, gold: 6, cost: 3 },
   hexer: { i: 9, n: '서리 주술사', model: 'sk_mage', scale: 1.08, hp: 78, speed: 3.1, r: .6, dmg: 16, gold: 8, cost: 4, ranged: 1 },
   cinder: { i: 10, n: '불씨 망령', model: 'sk_minion', scale: 1.05, hp: 70, speed: 4.6, r: .6, dmg: 15, gold: 7, cost: 3 },
-  keeper: { i: 6, n: '묘지기 모르간', sub: '묘비를 휘두르는 무덤지기', model: 'sk_warrior', scale: 2.15, hp: 2100, speed: 3.5, r: 1.5, dmg: 24, gold: 120, boss: 1, heavy: 0 },
-  necro: { i: 7, n: '사령술사 에레보스', sub: '죽음을 다시 부르는 자', model: 'sk_mage', scale: 1.95, hp: 5800, speed: 3.2, r: 1.3, dmg: 22, gold: 160, boss: 1, heavy: 0 },
-  king: { i: 8, n: '잿불왕 이그나르', sub: '스스로 불을 끈 왕', model: 'knight', scale: 2.2, hp: 27000, speed: 4.4, r: 1.4, dmg: 27, gold: 300, boss: 1, heavy: 0 },
-  hunter: { i: 11, n: '까마귀 사냥꾼 벨카', sub: '묘원에서 산 자를 쫓는 활', model: 'sk_rogue', scale: 1.95, hp: 9800, speed: 4.6, r: 1.25, dmg: 24, gold: 200, boss: 1, heavy: 0 },
-  jarl: { i: 12, n: '서리 군주 할그림', sub: '얼음 아래 잠들지 못한 왕', model: 'barbarian', scale: 2.25, hp: 17000, speed: 4.0, r: 1.5, dmg: 26, gold: 240, boss: 1, heavy: 0 },
+  keeper: { i: 6, n: '묘지기 모르간', sub: '묘지를 통째로 짊어진 거인', scale: 2.05, hp: 2700, speed: 3.5, r: 1.9, dmg: 24, gold: 120, boss: 1, heavy: 0 },
+  necro: { i: 7, n: '사령술사 에레보스', sub: '몸을 버리고 해골만 남은 자', scale: 2.0, hp: 7400, speed: 3.2, r: 1.7, dmg: 22, gold: 160, boss: 1, heavy: 0 },
+  king: { i: 8, n: '잿불룡 이그나르', sub: '왕좌를 태우고 용이 된 왕', scale: 2.25, hp: 35000, speed: 4.4, r: 2.0, dmg: 27, gold: 300, boss: 1, heavy: 0 },
+  hunter: { i: 11, n: '밤까마귀 벨카', sub: '묘원의 하늘을 뒤덮은 날개', scale: 2.1, hp: 12600, speed: 4.6, r: 1.6, dmg: 24, gold: 200, boss: 1, heavy: 0 },
+  jarl: { i: 12, n: '서리 거수 할그림', sub: '빙산을 등에 진 매머드', scale: 2.15, hp: 22000, speed: 4.0, r: 2.0, dmg: 26, gold: 240, boss: 1, heavy: 0 },
 };
 export const ENEMY_LIST = Object.keys(ENEMIES).sort((a, b) => ENEMIES[a].i - ENEMIES[b].i);
 export const AFFIX = [null, { n: '불타는', c: 0xff6a1f }, { n: '재빠른', c: 0x7ff0ff }, { n: '거대한', c: 0xb478ff }];
