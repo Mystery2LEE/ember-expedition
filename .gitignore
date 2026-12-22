@@ -1,0 +1,7 @@
+node_modules/
+desktop/app/
+desktop/dist/
+lite/app/
+*.exe
+*.zip
+src/models/

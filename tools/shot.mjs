@@ -1,0 +1,2 @@
+import {chromium} from '/opt/node-tools/node_modules/playwright/index.mjs';
+export async function open(url,w=1280,h=720){const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:w,height:h}});const errs=[];p.on('console',m=>{if(['error','warning'].includes(m.type())&&!/GPU stall|fonts\.g/.test(m.text()))errs.push(m.text())});p.on('pageerror',e=>errs.push('PE '+e.message+(e.stack||'').split('\n')[1]));await p.goto(url);return {b,p,errs}}

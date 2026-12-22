@@ -1,0 +1,47 @@
+{
+ "name": "ember-expedition",
+ "productName": "EmberExpedition",
+ "version": "0.3.2",
+ "description": "2인 협동 핵 앤 슬래시 로그라이크",
+ "author": "Ember Expedition",
+ "main": "main.js",
+ "private": true,
+ "scripts": {
+  "prepare-app": "sh prepare.sh ../game",
+  "start": "electron .",
+  "dist": "electron-builder --win portable --x64"
+ },
+ "devDependencies": {
+  "@fontsource/black-han-sans": "^5.3.1",
+  "@fontsource/do-hyeon": "^5.3.1",
+  "@fontsource/ibm-plex-sans-kr": "^5.3.1",
+  "electron": "^45.8.2",
+  "electron-builder": "^26.18.0",
+  "peer": "^1.0.2",
+  "peerjs": "^1.5.5"
+ },
+ "build": {
+  "appId": "game.ember.expedition",
+  "files": [
+   "main.js",
+   "icon.png",
+   "app/**/*"
+  ],
+  "electronLanguages": [
+   "ko",
+   "en-US"
+  ],
+  "compression": "normal",
+  "win": {
+   "icon": "icon.png",
+   "target": [
+    "portable",
+    "zip"
+   ]
+  },
+  "portable": {
+   "artifactName": "EmberExpedition.exe"
+  },
+  "publish": null
+ }
+}
