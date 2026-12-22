@@ -8,7 +8,7 @@ import { makeLevel, collide, seat } from './level.js';
 import { HEROES, HERO_IDS, BIOMES, DOORS, ENEMIES, META, DASH, computeStats, ROOMS_PER_BIOME, DOOR_IDS, MAXP, emberGain } from './data.js';
 import { SKILLS, skillCd } from './skills.js';
 import { encWorld, decEnemies, decPlayer, EventRing } from './codec.js';
-import { openNet } from './net.js';
+import { openNet, VER } from './net.js';
 import { initAudio, setVol, music, play } from './audio.js';
 import { glow } from './stage.js';
 const { sin, cos, min, max, PI } = Math; const $ = s => document.querySelector(s); const Q = new URLSearchParams(location.search);
@@ -159,13 +159,13 @@ const recamp = () => { if (mode === 'camp') ui.camp(S); };
 // 자리표 [표, 이름, 영웅]. 순서가 곧 자리 번호이고 0번이 방장이다
 const roster = () => game?.host && game.co ? game.heroes.map((h, i) => [i ? game.mates[i].u : S.u, game.nicks[i], h]) : [[S.u, S.nick, S.hero], ...S.guests.map(g => [g.u, g.nick, g.hero])];
 function hello() { if (S.lobby) net?.send(S.lobby.host ? { hs: 1, ro: roster() } : { n: S.nick, h: S.hero, m: save.meta, u: S.u }); }
-function err(m) { S.err = m; ui.net(S); setTimeout(() => { if (S.err === m) { S.err = ''; if (mode === 'camp' && !S.lobby) ui.net(S); } }, 5000); }
+function err(m) { S.err = m; ui.net(S); setTimeout(() => { if (S.err === m) { S.err = ''; if (mode === 'camp' && !S.lobby) ui.net(S); } }, m.length > 40 ? 15000 : 5000); }
 const H = {
   hero(h) { S.hero = save.hero = h; store(); hello(); recamp(); }, nick(n) { S.nick = save.nick = n.slice(0, 10); store(); }, buy(k) { const l = save.meta[k] || 0, c = META[k].cost[l]; if (c == null || save.ember < c) return; save.ember -= c; save.meta[k] = l + 1; store(); play('pick'); hello(); }, recamp,
   opt(k, v) { save.opt[k] = v; store(); setVol(save.opt.m, save.opt.b); if (k === 'gq') { save.opt.at = 1; store(); gov.set(); } view.shakeOn = save.opt.sh; }, closed() { menu = false; },
   solo() { initAudio(); start({ host: true, me: 0, seed: +Q.get('seed') || (Math.random() * 1e9) | 0, room: +Q.get('room') || 0, players: [{ hero: S.hero, nick: S.nick, meta: save.meta }] }); },
-  async host() { if (!net) return; initAudio(); S.err = '방을 만드는 중입니다'; ui.net(S); for (let i = 0; i < 3; i++) { const c = code(); try { await net.hostRoom(c, S.nick); S.err = ''; S.lobby = { code: c, host: true }; S.guests = []; hello(); return recamp(); } catch { } } err('방을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.'); },
-  async join(c) { if (!net) return; initAudio(); c = String(c).trim().toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return err('방 코드를 확인해 주세요.'); S.err = '방에 연결하는 중입니다'; ui.net(S); try { await net.joinRoom(c); S.err = ''; enterAs(c); const L = S.lobby; setTimeout(() => { if (S.lobby === L && !S.host && mode === 'camp') { H.leave(); err('그 코드의 방을 찾지 못했습니다.'); } }, 7000); } catch { err(net?.kind === 'p2p' ? '연결하지 못했습니다. 코드와 인터넷 연결을 확인해 주세요.' : '그 방에 들어갈 수 없습니다. 코드가 다르거나 가득 찼습니다.'); } },
+  async host() { if (!net) return; initAudio(); S.err = '방을 만드는 중입니다'; ui.net(S); for (let i = 0; i < 3; i++) { const c = code(); try { await net.hostRoom(c, S.nick); S.err = ''; S.lobby = { code: c, host: true }; S.guests = []; hello(); return recamp(); } catch { } } err(net?.kind === 'p2p' ? '방을 만들지 못했습니다. 방을 찾아 주는 서버에 연결되지 않습니다. 인터넷 연결을 확인해 주세요.' : '방을 만들지 못했습니다. 잠시 뒤 다시 해 주세요.'); },
+  async join(c) { if (!net) return; initAudio(); c = String(c).trim().toUpperCase(); if (!/^[A-Z0-9]{3,8}$/.test(c)) return err('방 코드를 확인해 주세요.'); S.err = '방에 연결하는 중입니다'; ui.net(S); try { await net.joinRoom(c); S.err = ''; enterAs(c); const L = S.lobby; setTimeout(() => { if (S.lobby === L && !S.host && mode === 'camp') { H.leave(); err('그 코드의 방을 찾지 못했습니다.'); } }, 7000); } catch (e) { err(net?.kind === 'p2p' ? (e.type === 'peer-unavailable' ? `그 코드의 방이 없습니다. 코드가 맞는지, 방장 화면에도 버전 ${VER}이 보이는지 확인해 주세요.` : e.type === 'direct' ? '방은 찾았지만 두 컴퓨터를 잇지 못했습니다. 방화벽이나 공유기가 막았을 수 있습니다. 방장을 서로 바꿔서 해 보세요.' : '방을 찾아 주는 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 다시 해 주세요.') : '그 방에 들어갈 수 없습니다. 코드가 다르거나 가득 찼습니다.'); } },
   leave() { net?.leave(); S.lobby = null; S.guests = []; S.host = null; S.roster = []; recamp(); }, start() { if (!S.guests.length || !S.lobby?.host) return; net.closeLobby(); S.sid = (Math.random() * 1e9) | 0; start({ host: true, me: 0, seed: S.sid, room: +Q.get('room') || 0, players: [{ hero: S.hero, nick: S.nick || '방장', meta: save.meta }, ...S.guests.map((g, i) => ({ u: g.u, hero: g.hero, nick: g.nick || '손님 ' + (i + 1), meta: g.meta }))] }); S.guests.forEach((g, i) => { g.slot = i + 1; }); },
   choose: k => game?.choose(k), reroll: () => game?.reroll(), shut: () => { if (game) game.shopOff = true; }, quit() { $('.veil')?.remove(); const em = bank(); if (game?.co) H.leave(); toCamp(); if (em) ui.toast(`원정을 접었습니다. 잿불 +${em}`, 4000); }, back() { toCamp(); if (S.lobby) hello(); },
 };

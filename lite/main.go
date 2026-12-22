@@ -12,6 +12,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
+	"strings"
 	"time"
 )
 
@@ -19,6 +21,9 @@ import (
 var files embed.FS
 
 const id = "ember-expedition"
+
+// 빌드할 때 -X main.version=... 으로 넣는다
+var version = "dev"
 
 func browser() string {
 	if b := os.Getenv("EMBER_BROWSER"); b != "" {
@@ -35,15 +40,30 @@ func browser() string {
 	return ""
 }
 
-func running(url string) bool {
+// 이 주소에서 돌고 있는 우리 실행기의 버전. 다른 프로그램이면 ok 가 거짓이고, 0.5.0 이하는 버전이 비어 있다
+func running(url string) (v string, ok bool) {
 	c := http.Client{Timeout: time.Second}
 	r, err := c.Get(url + "/healthz")
 	if err != nil {
-		return false
+		return "", false
 	}
 	defer r.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(r.Body, 64))
-	return string(b) == id
+	name, v, _ := strings.Cut(string(b), " ")
+	return v, name == id
+}
+
+// 뒤에 남아 있는 다른 버전의 실행기를 끝낸다. 그대로 두면 새 파일을 켜도 옛 게임이 열린다
+func stopOld(url string) {
+	c := http.Client{Timeout: time.Second}
+	if r, err := c.Post(url+"/quit", "text/plain", nil); err == nil {
+		r.Body.Close()
+	}
+	if runtime.GOOS == "windows" { // 0.5.0 이하는 /quit 을 모른다
+		cmd := exec.Command("taskkill", "/F", "/FI", "IMAGENAME eq EmberExpedition-Lite*", "/FI", fmt.Sprintf("PID ne %d", os.Getpid()))
+		hide(cmd)
+		cmd.Run()
+	}
 }
 
 func main() {
@@ -52,7 +72,14 @@ func main() {
 	}
 	root, _ := fs.Sub(files, "app")
 	mux := http.NewServeMux()
-	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, id) })
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { fmt.Fprint(w, id+" "+version) })
+	mux.HandleFunc("/quit", func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.Header.Get("Origin") != "" { // 웹 페이지가 부르는 것은 받지 않는다
+			http.Error(w, "", http.StatusForbidden)
+			return
+		}
+		go func() { time.Sleep(100 * time.Millisecond); os.Exit(0) }()
+	})
 	h := http.FileServer(http.FS(root))
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-cache")
@@ -61,17 +88,34 @@ func main() {
 	url, serving := "", false
 	for port := 47821; port < 47831 && url == ""; port++ { // 저장 기록이 주소에 묶이므로 늘 같은 포트를 먼저 쓴다
 		u := fmt.Sprintf("http://127.0.0.1:%d", port)
-		if l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port)); err == nil {
+		listen := func() bool {
+			l, err := net.Listen("tcp4", fmt.Sprintf("127.0.0.1:%d", port))
+			if err != nil {
+				return false
+			}
 			go http.Serve(l, mux)
 			url, serving = u, true
-		} else if running(u) {
+			return true
+		}
+		if listen() {
+			break
+		}
+		if v, ok := running(u); ok && v == version {
 			url = u
+		} else if ok {
+			stopOld(u)
+			for i := 0; i < 15 && !listen(); i++ {
+				time.Sleep(200 * time.Millisecond)
+			}
 		}
 	}
-	page := url + "/?net=p2p"
+	page := url + "/?net=p2p&v=" + version // 주소가 달라야 이미 열린 창이 옛 화면을 다시 쓰지 않는다
 	if b := browser(); b != "" {
 		dir, _ := os.UserCacheDir()
-		cmd := exec.Command(b, append([]string{"--app=" + page, "--user-data-dir=" + filepath.Join(dir, "EmberExpedition"), "--no-first-run", "--no-default-browser-check", "--start-maximized", "--autoplay-policy=no-user-gesture-required"}, os.Args[1:]...)...)
+		cmd := exec.Command(b, append([]string{"--app=" + page, "--user-data-dir=" + filepath.Join(dir, "EmberExpedition"), "--no-first-run", "--no-default-browser-check", "--start-maximized", "--autoplay-policy=no-user-gesture-required",
+			"--disable-features=WebRtcHideLocalIpsWithMdns", // 같은 공유기 안에서 바로 연결되게
+			"--disable-background-mode",                     // 창을 닫으면 브라우저도 함께 끝나게
+			"--disable-background-timer-throttling", "--disable-renderer-backgrounding", "--disable-backgrounding-occluded-windows"}, os.Args[1:]...)...)
 		t := time.Now()
 		if cmd.Run() == nil && time.Since(t) > 5*time.Second {
 			return // 게임 창을 닫으면 함께 끝난다
