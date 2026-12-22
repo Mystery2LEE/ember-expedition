@@ -1,5 +1,6 @@
 // 게임 규칙 본체. 화면·네트워크와 무관한 순수 계산이라 node 로도 돌릴 수 있다. 방장만 실행한다.
 import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, shopPrice, PARTY, META } from './data.js';
+import { SKILLS, SKILL_MAX, skillsOf, lvMul } from './skills.js';
 import { makeLevel, collide, flowField, rng, seat } from './level.js';
 
 export const hyp = Math.hypot;
@@ -13,6 +14,7 @@ export function inShape(s, x, z, r = 0) {
   const f = dx * Math.sin(s.a) + dz * Math.cos(s.a), q = dx * Math.cos(s.a) - dz * Math.sin(s.a);
   return f > -r && f < s.r + r && Math.abs(q) < s.w + r;
 }
+export const LEARN = [0, 2, 4]; // 우클릭, Q, 궁극기를 처음 고르는 방(0부터)
 export const FOE = 9; // 탄환 주인: 0~3 플레이어, 9 적
 export const SHAPES = ['circle', 'cone', 'line', 'ring'];
 // 적 동작 번호: [동작 이름, 재생 시간(초), 반복]
@@ -27,10 +29,11 @@ export class World {
   constructor({ players, seed = (Math.random() * 1e9) | 0, startRoom = 0 }) {
     this.seed = seed; this.R = rng(seed); this.time = 0; this.events = []; this.eid = 1; this.pid = 1; this.tid = 1;
     this.room = startRoom - 1; this.stats = { bosses: 0, elites: 0, duo: 0 };
-    this.players = players.map((p, i) => ({ i, hero: p.hero, meta: p.meta || {}, boons: {}, x: 0, z: 0, a: 0, inv: 0, grace: 0, hp: 1, sh: 0, down: false, rev: 0, ult: 0, gold: 25 * (p.meta?.gd || 0), offer: null, shop: null,
+    this.players = players.map((p, i) => ({ i, hero: p.hero, meta: p.meta || {}, boons: {}, sk: ['', '', ''], sl: [0, 0, 0], want: [], okind: '', x: 0, z: 0, a: 0, inv: 0, grace: 0, hp: 1, sh: 0, down: false, rev: 0, ult: 0, gold: 25 * (p.meta?.gd || 0), offer: null, shop: null,
       rr: 1 + (p.meta?.rr || 0), self: (p.meta?.rv || 0) + (players.length > 1 ? 0 : 1), rage: 0, spin: 0, storm: 0, kills: 0, dealt: 0, downs: 0, remote: !!p.remote, gone: false, healed: false }));
+    if (startRoom > 0) for (const p of this.players) LEARN.forEach((r, n) => { if (startRoom > r) { const c = skillsOf(p.hero, n); p.sk[n] = c[(this.R() * c.length) | 0]; p.sl[n] = 1; } }); // 도중부터 시작하는 시험용
     for (const p of this.players) { this.restat(p); // 첫 불씨: 고른 등급의 축복 하나로 시작한다
-      if (p.meta.sb) { const c = Object.keys(BOONS).filter(id => BOONS[id].hero == null && BOONS[id].el !== 'void' && (!BOONS[id].co || this.co)), id = c[(this.R() * c.length) | 0]; p.boons[id] = Math.min(boonMax(id), p.meta.sb); this.restat(p); }
+      if (p.meta.sb) { const c = Object.keys(BOONS).filter(id => BOONS[id].hero == null && BOONS[id].sk == null && BOONS[id].el !== 'void' && (!BOONS[id].co || this.co)), id = c[(this.R() * c.length) | 0]; p.boons[id] = Math.min(boonMax(id), p.meta.sb); this.restat(p); }
       p.hp = p.st.maxhp; }
     this.nextRoom(startRoom % ROOMS_PER_BIOME === ROOMS_PER_BIOME - 1 ? 'boss' : 'boon');
   }
@@ -49,7 +52,7 @@ export class World {
     this.rs = (this.seed + this.room * 977) >>> 0;
     this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size); this.wave = 0; this.waves = []; this.doors = null;
     this.players.forEach((p, i) => {
-      Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.shop = null; p.healed = false; p.spin = p.storm = 0;
+      Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.want = []; p.shop = null; p.healed = false; p.spin = p.storm = 0;
       if (p.st.shield) p.sh = Math.max(p.sh, p.st.shield);
     });
     this.phase = 'intro'; this.pt = 1.3;
@@ -59,7 +62,7 @@ export class World {
   }
   planWaves() {
     const B = BIOMES[this.biome], n = this.room, pool = n === 0 ? ['minion'] : n === 1 ? ['minion', 'minion', 'archer'] : B.pool;
-    const np = this.n; let budget = (13 + Math.min(n, 10) * 3.6 + Math.max(0, n - 10) * 1.8) * this.pk('budget'); const w = n < 1 ? 2 : n > 4 && this.R() < .5 ? 4 : 3;
+    const np = this.n; let budget = (11 + Math.min(n, 10) * 3.4 + Math.max(0, n - 10) * 1.8) * this.pk('budget'); const w = n < 1 ? 2 : n > 4 && this.R() < .5 ? 4 : 3;
     for (let k = 0; k < w; k++) { let b = budget / w; const list = []; while (b > 0 && list.length < 16 + (np > 2 ? np * 2 : 0)) { const t = pool[(this.R() * pool.length) | 0]; list.push({ t }); b -= ENEMIES[t].cost; } this.waves.push(list); }
     if (this.type === 'elite') { const c = B.pool.filter(t => t !== 'bomber' && (n > 4 || t !== 'minion')); for (let k = 0; k < (n > 16 ? 3 : n > 7 ? 2 : 1) + (np > 2 ? 1 : 0); k++) this.waves[w - 1].unshift({ t: c[(this.R() * c.length) | 0], af: 1 + (this.R() * 3 | 0) }); }
   }
@@ -122,10 +125,23 @@ export class World {
   reward() {
     if (this.room >= TOTAL_ROOMS - 1) { this.phase = 'win'; this.ev('n', 'win'); return; }
     this.phase = 'reward'; const good = this.type === 'boss' || this.type === 'elite';
-    for (const p of this.players) if (!p.gone) p.offer = this.rollOffer(p, 3, good ? 1 : Math.min(.25, this.room * .015));
+    this.luck = good ? 1 : Math.min(.25, this.room * .015);
+    for (const p of this.players) { if (p.gone) continue; // 비어 있는 칸을 먼저 채우고, 그다음 축복을 고른다
+      p.want = []; LEARN.forEach((r, n) => { if (this.room >= r && !p.sk[n]) p.want.push('l' + n); });
+      if (!p.want.length && (this.type === 'boss' || this.type === 'skill')) p.want.push('skill');
+      if (this.type !== 'skill' || p.want[0] !== 'skill') p.want.push('boon');
+      this.nextOffer(p); }
+  }
+  nextOffer(p) { p.offer = null; while (!p.offer && p.want.length) { p.okind = p.want.shift(); p.offer = this.rollKind(p); } }
+  rollKind(p) { const k = p.okind; if (k === 'boon') return this.rollOffer(p, 3, this.luck); if (k[0] === 'l') return this.pickN(skillsOf(p.hero, +k[1]), 3).map(id => ({ id, l: 1, r: 0 })); return this.rollSkill(p) || this.rollOffer(p, 3, 1); }
+  pickN(a, n) { a = [...a]; const o = []; while (o.length < n && a.length) o.push(a.splice((this.R() * a.length) | 0, 1)[0]); return o; }
+  // 가진 기술의 강화 한 장은 꼭 넣고, 나머지는 강화와 교체를 섞는다. 바꾼 기술은 그 칸의 단계를 물려받는다
+  rollSkill(p) {
+    const up = [], sw = []; p.sk.forEach((id, n) => { if (!id) return; if (p.sl[n] < SKILL_MAX) up.push({ id, l: p.sl[n] + 1, r: p.sl[n] }); for (const q of skillsOf(p.hero, n)) if (q !== id) sw.push({ id: q, l: p.sl[n], r: p.sl[n] - 1 }); });
+    if (!up.length) return null; const a = this.pickN(up, 1); return [...a, ...this.pickN([...up.filter(o => o !== a[0]), ...this.pickN(sw, 4)], 2)];
   }
   rollOffer(p, n, luck, shop) {
-    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co); }), out = [];
+    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co) && (b.sk == null || (b.sk < 0 ? p.sk.some(Boolean) : p.sk[b.sk])); }), out = [];
     while (out.length < n && pool.length) {
       const id = pool.splice((this.R() * pool.length) | 0, 1)[0], b = BOONS[id]; if (b.hero == null && b.el === 'void' && this.R() < .4 && pool.length > 4) continue;
       const u = this.R(), r = luck >= 1 ? (u < .28 ? 2 : 1) : u < .05 + luck * .4 ? 2 : u < .3 + luck ? 1 : 0;
@@ -135,16 +151,16 @@ export class World {
   }
   choose(i, k) {
     const p = this.players[i]; if (!p) return;
-    if (p.offer) { const o = p.offer[k]; if (!o) return; this.give(p, o); p.offer = null; this.ev('n', 'pick', i); }
+    if (p.offer) { const o = p.offer[k]; if (!o) return; this.give(p, o); this.nextOffer(p); this.ev('n', 'pick', i); }
     else if (p.shop && this.type === 'shop') { const o = p.shop[k]; if (!o || o.sold || p.gold < o.c) return; if (o.id === 'potion') { if (p.hp >= p.st.maxhp) return; p.gold -= o.c; o.sold = 1; this.heal(p, p.st.maxhp * POTION.heal); return this.ev('n', 'pick', i); } p.gold -= o.c; o.sold = 1; this.give(p, o); for (const q of p.shop) if (!q.sold && q.id !== 'potion') q.c = Math.round(q.c * SHOP.up / 5) * 5; this.ev('n', 'pick', i); }
   }
-  reroll(i) { const p = this.players[i]; if (!p || !p.offer || p.rr <= 0) return; p.rr--; p.offer = this.rollOffer(p, 3, this.type === 'boss' || this.type === 'elite' ? 1 : .1); }
-  give(p, o) { const m0 = p.st.maxhp; p.boons[o.id] = Math.min(boonMax(o.id), (p.boons[o.id] || 0) + o.l); this.restat(p); const d = p.st.maxhp - m0; if (d > 0) p.hp += d; p.hp = Math.min(p.hp, p.st.maxhp); }
+  reroll(i) { const p = this.players[i]; if (!p || !p.offer || p.rr <= 0) return; if (p.okind === 'l2') return; p.rr--; p.offer = this.rollKind(p); }
+  give(p, o) { const S = SKILLS[o.id]; if (S) { p.sk[S.s] = o.id; p.sl[S.s] = o.l; return; } const m0 = p.st.maxhp; p.boons[o.id] = Math.min(boonMax(o.id), (p.boons[o.id] || 0) + o.l); this.restat(p); const d = p.st.maxhp - m0; if (d > 0) p.hp += d; p.hp = Math.min(p.hp, p.st.maxhp); }
   openDoors() {
     this.phase = 'doors'; const k = this.room % ROOMS_PER_BIOME;
     if (k === ROOMS_PER_BIOME - 2) this.doors = ['boss'];
     else if (k === ROOMS_PER_BIOME - 1) this.doors = ['boon'];
-    else { const c = this.type === 'shop' || this.type === 'spring' ? ['boon', 'elite', 'gold'] : ['boon', 'elite', 'gold', 'shop', 'shop', 'spring']; const a = c[(this.R() * c.length) | 0]; let b = a; while (b === a) b = c[(this.R() * c.length) | 0]; this.doors = [a, b]; }
+    else { const c = this.type === 'shop' || this.type === 'spring' ? ['boon', 'elite', 'gold', 'skill'] : ['boon', 'elite', 'gold', 'skill', 'skill', 'shop', 'shop', 'spring']; const a = c[(this.R() * c.length) | 0]; if (a === 'skill' && !this.players.some(p => !p.gone && p.sk.some(Boolean))) c.splice(0, c.length, 'boon', 'gold'); let b = a; while (b === a) b = c[(this.R() * c.length) | 0]; this.doors = [a, b]; }
     this.ev('n', 'doors');
   }
   doorPos(i) { const L = this.level; return this.doors.length === 1 && L.doors.length > 1 ? L.doors[0] : L.doors[i]; }
@@ -194,6 +210,14 @@ export class World {
   gold(n, x, z) { for (const p of this.players) p.gold += Math.round(n * p.st.gold * this.pk('gold')); if (x != null) this.ev('o', 0, r2(x), r2(z), Math.min(6, 1 + (n / 3 | 0))); }
   heart(x, z) { const a = this.alive.sort((p, q) => p.hp / p.st.maxhp - q.hp / q.st.maxhp)[0]; if (!a) return; this.ev('o', 1, r2(x), r2(z), a.i); this.after(.7, () => this.heal(a, 10 + a.st.maxhp * .07)); }
 
+  /* 기술이 함께 쓰는 도구 */
+  x(k, x, z, r) { this.ev('x', k, r2(x), r2(z), r2(r)); }
+  ticks(T, every, fn) { let n = 0; for (let t = every; t <= T + .001; t += every) { const q = n++; this.after(t, () => fn(q)); } }
+  shield(p, n) { p.sh = Math.min(140, p.sh + Math.round(n)); }
+  freezeIn(S, t) { for (const e of this.enemies) if (e.hp > 0 && e.st !== 'spawn' && inShape(S, e.x, e.z, e.r)) this.freeze(e, t); }
+  pull(x, z, r, v) { for (const e of this.enemies) { const d = hyp(e.x - x, e.z - z); if (d < r && d > 1 && !e.D.boss && e.st !== 'spawn') { e.kx = (x - e.x) / d * v * (e.D.heavy || 1); e.kz = (z - e.z) / d * v * (e.D.heavy || 1); } } }
+  pick(x, z, r) { const c = this.enemies.filter(e => e.hp > 0 && e.st !== 'spawn' && hyp(e.x - x, e.z - z) < r); return c.length ? c[(this.R() * c.length) | 0] : null; }
+
   hit(e, base, pi, o = {}) {
     if (e.hp <= 0 || (e.D.boss && e.st === 'spawn')) return; const p = this.players[pi], s = p.st; let d = base * (.93 + this.R() * .14), fl = 0;
     if (s.shatter && (e.frz > 0 || e.chl > 0)) d *= 1 + s.shatter;
@@ -212,6 +236,7 @@ export class World {
       if ((fl & 1) && p.hero === 'rogue' && s.h3) { const q = this.near(e.x, e.z, 9, e); if (q) for (let k = 0; k < s.h3; k++) this.shoot(pi, 3, e.x, e.z, Math.atan2(q.x - e.x, q.z - e.z) + (k - (s.h3 - 1) / 2) * .22, 26, .5, .45, this.power(p) * .6, { np: 1, skip: e.id }); }
       if (s.exec && !e.D.boss && e.hp > 0 && e.hp / e.max < s.exec) { e.hp = 0; this.ev('x', 'exec', r2(e.x), r2(e.z), 1.4); }
     }
+    if (o.slow) { e.chl = Math.max(e.chl, 2.2); e.cha = Math.max(e.cha || 0, o.slow); }
     if (o.kb && !e.D.boss) { const k = o.kb * (e.D.heavy || 1) * (e.af === 3 ? .35 : 1); e.kx = Math.sin(o.ang) * k * 2.4; e.kz = Math.cos(o.ang) * k * 2.4; }
     if (e.hp <= 0) return this.kill(e, pi, o.ang || 0);
     if (!o.dot && !e.D.boss && !e.af && (o.kb || 0) >= 1) { const strong = o.kb >= 6; if (e.st === 'wind' ? strong && !e.D.heavy : e.st !== 'spawn' && this.time > (e.poise || 0)) { this.cancel(e); e.st = 'chase'; e.stun = Math.max(e.stun, strong ? .42 : .2); this.play(e, 10); e.cd = Math.max(e.cd, .15); e.poise = this.time + 1.1; } }
@@ -242,24 +267,11 @@ export class World {
           if (p.hero === 'knight' && A.s % 3 === 2 && s.h3) this.shoot(i, 4, x + fx, z + fz, A.a, 20, .7, 1.3, P() * (.7 + .4 * s.h3), { kb: 3, pierce: 99 }); }
         if (A.s % 3 === 2 && s.shock) { const X = x + fx * 2.4, Z = z + fz * 2.4; this.after(.08, () => { this.ev('x', 'shock', r2(X), r2(Z), 3.4); this.area({ t: 'circle', x: X, z: Z, r: 3.4 }, P() * s.shock, i, { kb: 5, np: 1 }); }); }
       });
-    } else if (A.k === 1) {
-      const m = H.rmb.mul * (1 + .45 * s.h1), g = 1 + .2 * s.h1;
-      if (p.hero === 'knight') { p.inv = Math.max(p.inv, .35); this.after(.05, () => this.area({ t: 'line', x: A.x, z: A.z, a: A.a, r: H.rmb.dash + 1, w: 1.5 * g }, P() * m, i, { kb: 11, stun: .9 })); }
-      else if (p.hero === 'barbarian') { p.inv = Math.max(p.inv, .4); this.after(.42, () => { this.ev('x', 'slam', r2(A.tx), r2(A.tz), 4.2 * g); this.area({ t: 'circle', x: A.tx, z: A.tz, r: 4.2 * g }, P() * m, i, { kb: 9, stun: .5 }); }); }
-      else if (p.hero === 'mage') { const d = Math.max(1.5, hyp(A.tx - A.x, A.tz - A.z)); this.after(.16, () => this.shoot(i, 2, A.x + fx * .9, A.z + fz * .9, A.a, 21, Math.min(.85, (d - .9) / 21), .7, P() * m, { boom: 3.5 * g, kb: 7 })); }
-      else for (let k = 0; k < 7; k++) this.after(.1 + k * .008, () => this.shoot(i, 3, A.x + fx * .6, A.z + fz * .6, A.a + (k - 3) * .15, 27, .48, .5, P() * m, { kb: 2, pierce: 1 + (s.h1 ? 1 : 0) }));
-    } else if (A.k === 2) {
-      if (p.hero === 'knight') { this.after(.22, () => { this.ev('x', 'cry', r2(p.x), r2(p.z), 6); this.area({ t: 'circle', x: p.x, z: p.z, r: 6 }, P() * H.q.mul, i, { kb: 12, stun: .5 }); for (const q of this.alive) q.sh = Math.min(120, q.sh + 35 + 12 * s.h2); }); }
-      else if (p.hero === 'barbarian') { p.spin = H.q.dur; const m = H.q.mul * (1 + .4 * s.h2); for (let t = .12; t < H.q.dur; t += .2) this.after(t, () => { if (p.down || p.spin <= 0) return; if (s.h2) for (const e of this.enemies) { const d = hyp(e.x - p.x, e.z - p.z); if (d < 7 && d > 1.8 && !e.D.boss) { e.kx += (p.x - e.x) / d * 9; e.kz += (p.z - e.z) / d * 9; } } this.area({ t: 'circle', x: p.x, z: p.z, r: 4.0 }, P() * m, i, { kb: s.h2 ? 0 : 1.5, ang: undefined }); }); }
-      else if (p.hero === 'mage') { const r = 6 * (1 + .25 * s.h2); this.after(.2, () => { this.ev('x', 'nova', r2(p.x), r2(p.z), r); const S = { t: 'circle', x: p.x, z: p.z, r }; this.area(S, P() * H.q.mul, i, { kb: 1 }); for (const e of this.enemies) if (e.st !== 'spawn' && inShape(S, e.x, e.z, e.r)) this.freeze(e, 1.6); }); }
-      else { p.inv = Math.max(p.inv, .32); const d = Math.max(1, hyp(A.tx - A.x, A.tz - A.z)); this.after(.06, () => this.area({ t: 'line', x: A.x, z: A.z, a: A.a, r: d + .6, w: 1.5 }, P() * H.q.mul * (1 + .45 * s.h2), i, { kb: 2, crit: 1 })); }
-    } else if (A.k === 3) {
-      if (p.ult < .999) return; p.ult = 0; this.ev('n', 'ult', i); if (s.echo) for (const q of this.players) if (q !== p) q.ult = Math.min(1, q.ult + s.echo);
-      const m = H.ult.mul, o = { ult: 1, np: 1 };
-      if (p.hero === 'knight') for (let k = 0; k < 5; k++) this.after(.45 + k * .3, () => { const e = this.near(A.tx, A.tz, 11) || { x: A.tx + (this.R() - .5) * 5, z: A.tz + (this.R() - .5) * 5 }; const X = e.x, Z = e.z; this.ev('x', 'sword', r2(X), r2(Z), 3.6); this.after(.28, () => this.area({ t: 'circle', x: X, z: Z, r: 3.6 }, P() * m, i, { ...o, kb: 7, stun: .6 })); });
-      else if (p.hero === 'barbarian') { p.rage = 9; this.after(.3, () => { this.ev('x', 'rage', r2(p.x), r2(p.z), 5); this.area({ t: 'circle', x: p.x, z: p.z, r: 5 }, P() * m, i, { ...o, kb: 12 }); }); }
-      else if (p.hero === 'mage') for (let k = 0; k < 12; k++) this.after(.5 + k * .16, () => { const a = this.R() * TAU, d = Math.sqrt(this.R()) * 5.5, X = A.tx + Math.sin(a) * d, Z = A.tz + Math.cos(a) * d; this.ev('x', 'meteor', r2(X), r2(Z), 3); this.after(.45, () => { this.area({ t: 'circle', x: X, z: Z, r: 3 }, P() * m, i, { ...o, kb: 5 }); }); });
-      else { p.storm = H.ult.dur; for (let k = 0; k < 14; k++) this.after(.1 + k * .13, () => { const c = this.enemies.filter(e => e.hp > 0 && e.st !== 'spawn' && hyp(e.x - p.x, e.z - p.z) < 9); if (!c.length) return; const e = c[(this.R() * c.length) | 0]; this.ev('x', 'cut', r2(e.x), r2(e.z), r2(this.R() * TAU)); this.hit(e, P() * m, i, { ...o, kb: 1, ang: 0 }); }); }
+    } else if (A.k >= 1 && A.k <= 3) {
+      const n = A.k - 1, S = SKILLS[p.sk[n]]; if (!S) return; const ult = n === 2, l = p.sl[n];
+      if (ult) { if (p.ult < .999) return; p.ult = 0; this.ev('n', 'ult', i); if (s.echo) for (const q of this.players) if (q !== p) q.ult = Math.min(1, q.ult + s.echo); }
+      if (S.inv) p.inv = Math.max(p.inv, S.inv);
+      S.run(this, p, i, A, { P, m: S.mul * lvMul(l) * (n === 0 ? 1 + .35 * s.h1 : n === 1 ? 1 + .25 * s.h2 : 1), g: n === 0 ? 1 + .12 * s.h1 : 1, u: 1 + .2 * (l - 1), o: { ult: 1, np: 1 } });
     } else if (A.k === 4) { p.inv = Math.max(p.inv, .26); if (s.fdash) { this.ev('x', 'boom', r2(A.x), r2(A.z), 2.8); this.area({ t: 'circle', x: A.x, z: A.z, r: 2.8 }, P() * s.fdash, i, { kb: 6, np: 1 }); } }
   }
   shoot(ow, k, x, z, a, spd, ttl, r, dmg, o = {}) { const q = { id: this.pid++, ow, k, x, z, a, spd, ttl, r, dmg, o, hit: new Set(o.skip ? [o.skip] : []), left: (o.pierce || 0) + 1 }; this.projs.push(q); this.ev('p', q.id, ow, k, r2(x), r2(z), r2(a), spd, r2(ttl)); return q; }
@@ -268,11 +280,12 @@ export class World {
       q.ttl -= dt; q.x += Math.sin(q.a) * q.spd * dt; q.z += Math.cos(q.a) * q.spd * dt; let end = q.ttl <= 0;
       if (!this.level.isFloor(q.x, q.z) || (q.k !== 4 && this.level.solids.some(s => hyp(s.x - q.x, s.z - q.z) < s.r * .8))) end = true;
       if (q.ow < FOE) {
-        for (const e of [...this.enemies]) { if (end && !q.o.boom) break; if (e.st === 'spawn' || q.hit.has(e.id) || hyp(e.x - q.x, e.z - q.z) > e.r + q.r) continue; if (q.o.boom) { end = true; break; } q.hit.add(e.id); this.hit(e, q.dmg, q.ow, { kb: q.o.kb, ang: q.a, np: q.o.np }); if (--q.left <= 0) end = true; }
+        if (q.o.tick && (q.tk = (q.tk ?? .1) - dt) <= 0) { q.tk = q.o.tick.every; this.area({ t: 'circle', x: q.x, z: q.z, r: q.o.tick.r }, q.o.tick.dmg(), q.ow, { np: 1, kb: .5 }); }
+        if (!q.o.ghost) for (const e of [...this.enemies]) { if (end && !q.o.boom) break; if (e.st === 'spawn' || q.hit.has(e.id) || hyp(e.x - q.x, e.z - q.z) > e.r + q.r) continue; if (q.o.boom) { end = true; break; } q.hit.add(e.id); this.hit(e, q.dmg, q.ow, { kb: q.o.kb, ang: q.a, np: q.o.np, stun: q.o.stun, slow: q.o.slow }); if (--q.left <= 0) end = true; }
         this.level.breaks.forEach((b, i) => { if (!this.broken.has(i) && hyp(b.x - q.x, b.z - q.z) < b.r + q.r * .6) { this.smash(i); if (!q.o.pierce) end = true; } });
-        if (end && q.o.boom) { this.ev('x', 'fire', r2(q.x), r2(q.z), q.o.boom); this.area({ t: 'circle', x: q.x, z: q.z, r: q.o.boom }, q.dmg, q.ow, { kb: q.o.kb }); }
+        if (end && q.o.boom) { this.ev('x', q.o.fx || 'fire', r2(q.x), r2(q.z), q.o.boom); this.area({ t: 'circle', x: q.x, z: q.z, r: q.o.boom }, q.dmg, q.ow, { kb: q.o.kb }); }
       } else for (const p of this.players) if (!p.down && !p.gone && hyp(p.x - q.x, p.z - q.z) < PR + q.r * .8) { if (p.inv > 0 || p.storm > 0) continue; this.hurt(p, q.dmg); end = true; break; }
-      if (end) { this.projs.splice(this.projs.indexOf(q), 1); this.ev('q', q.id, r2(q.x), r2(q.z)); }
+      if (end) { q.o.end?.(q.x, q.z); this.projs.splice(this.projs.indexOf(q), 1); this.ev('q', q.id, r2(q.x), r2(q.z)); }
     }
   }
   zone(x, z, r, t, dmg) { this.zones.push({ t: 'circle', x, z, r, left: t, dmg, k: .3 }); this.ev('z', r2(x), r2(z), r2(r), t); }

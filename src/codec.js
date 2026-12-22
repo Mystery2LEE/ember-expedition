@@ -1,6 +1,7 @@
 // 방장 → 손님으로 보내는 전투 상태를 4KB 안에 담는다
 import { ENEMIES, ENEMY_LIST } from './data.js';
 import { hyp } from './sim.js';
+import { SKILLS, SKILL_MAX } from './skills.js';
 const AB = []; for (let c = 35; c < 127; c++) if (c !== 92 && c !== 60 && c !== 38 && c !== 39) AB.push(String.fromCharCode(c)); // JSON·HTML 에서 안전한 글자만
 const N = AB.length, IX = {}; AB.forEach((c, i) => IX[c] = i);
 const e1 = v => AB[Math.max(0, Math.min(N - 1, v | 0))], e2 = v => { v = Math.max(0, Math.min(N * N - 1, Math.round(v))); return AB[(v / N) | 0] + AB[v % N]; };
@@ -22,7 +23,8 @@ export class EventRing { // 놓친 메시지가 있어도 다시 보내 채운�
 // room 연결은 한 번에 4KB 까지다. extra: 이 묶음 말고 함께 보내는 글자 수
 export function encWorld(w, ring, dt, extra = 0) {
   const o = { r: w.room, ty: w.type, rs: w.rs, b: w.biome, ph: w.phase, tm: r3(w.time), e: encEnemies(w.enemies), dr: w.doors, v: [w.vote, r1(w.doorT)], wv: [w.wave, w.waves.length], sid: w.seed, sz: w.size,
-    p: w.players.map(p => [Math.ceil(p.hp), p.st.maxhp, Math.round(p.sh), p.down ? 1 : 0, r3(p.rev), r3(p.ult), p.gold, p.kills, boonsStr(p.boons), off(p.offer), off(p.shop), p.rr, r1(p.rage), r1(p.spin), r1(p.storm), Math.round(p.dealt), p.downs, p.gone ? 1 : 0, r1(p.grace), p.healed ? 1 : 0]) };
+    p: w.players.map(p => [Math.ceil(p.hp), p.st.maxhp, Math.round(p.sh), p.down ? 1 : 0, r3(p.rev), r3(p.ult), p.gold, p.kills, boonsStr(p.boons), off(p.offer), off(p.shop), p.rr, r1(p.rage), r1(p.spin), r1(p.storm), Math.round(p.dealt), p.downs, p.gone ? 1 : 0, r1(p.grace), p.healed ? 1 : 0, p.sk.map((s, n) => s ? s + p.sl[n] : '000').join(''), p.okind]) };
   o.em = w.embers(); o.du = w.stats.duo; const left = 3700 - extra - JSON.stringify(o).length; o.E = ring.take(dt, Math.max(260, Math.min(2100, left))); return o;
 }
-export function decPlayer(a, base) { return Object.assign(base, { hp: +a[0], maxhp: +a[1], sh: +a[2], down: !!a[3], rev: +a[4], ult: +a[5], gold: +a[6], kills: +a[7], boons: boonsObj(a[8]), offer: doff(a[9]), shop: doff(a[10]), rr: +a[11], rage: +a[12], spin: +a[13], storm: +a[14], dealt: +a[15], downs: +a[16], gone: !!a[17], grace: +a[18], healed: !!a[19] }); }
+export function decPlayer(a, base) { return Object.assign(base, { hp: +a[0], maxhp: +a[1], sh: +a[2], down: !!a[3], rev: +a[4], ult: +a[5], gold: +a[6], kills: +a[7], boons: boonsObj(a[8]), offer: doff(a[9]), shop: doff(a[10]), rr: +a[11], rage: +a[12], spin: +a[13], storm: +a[14], dealt: +a[15], downs: +a[16], gone: !!a[17], grace: +a[18], healed: !!a[19], ...skOf(a[20]), okind: String(a[21] || '') }); }
+function skOf(s) { const sk = ['', '', ''], sl = [0, 0, 0]; for (let n = 0; n < 3; n++) { const id = String(s || '').slice(n * 3, n * 3 + 2); if (SKILLS[id]) { sk[n] = id; sl[n] = Math.max(1, Math.min(SKILL_MAX, +s[n * 3 + 2] || 1)); } } return { sk, sl }; }

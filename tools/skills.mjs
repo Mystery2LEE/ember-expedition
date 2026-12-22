@@ -1,0 +1,5 @@
+// 기술 44개를 하나씩 써서 오류, 피해, 맞힌 수를 본다
+import {World} from '/home/user/game/src/sim.js';import {SKILLS} from '/home/user/game/src/skills.js';
+const out=[];for(const id in SKILLS){const S=SKILLS[id];const w=new World({seed:5,startRoom:7,players:[{hero:S.h,meta:{}}]});const p=w.players[0];for(let t=0;t<1.5;t+=.03)w.update(.03);w.waves=[];w.q=[];w.enemies=[];p.x=0;p.z=0;for(let k=0;k<8;k++){w.spawn('warrior',Math.sin(k)*2.5,-3-(k%4)*1.6)}for(const e of w.enemies){e.hp=e.max=1e5;e.st='chase';e.dmg=0;e.stun=99}
+p.sk[S.s]=id;p.sl[S.s]=1;p.ult=1;p.st.crit=0;p.hp=50;p.st.maxhp=500;w.level.isFloor=()=>true;w.level.solids=[];w.level.breaks=[];const d0=p.dealt;w.events=[];w.act(0,{k:S.s+1,s:0,a:Math.PI,x:0,z:0,tx:0,tz:-5,rm:w.room});for(let t=0;t<7;t+=.03){w.update(.03);p.hp=Math.max(p.hp,50)}for(const e of w.events)for(const v of e)if(typeof v==='number'&&!isFinite(v))throw id+JSON.stringify(e);
+out.push([id,S.n,'피해/공격력',((p.dealt-d0)/p.st.atk).toFixed(1),'초당',S.cd?((p.dealt-d0)/p.st.atk/S.cd).toFixed(1):'-','회복',Math.round(p.hp-50),'막',p.sh].join(' '))}console.log(out.join('\n'))

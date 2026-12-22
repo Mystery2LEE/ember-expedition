@@ -17,13 +17,14 @@ export function glow(color, s, op = 1) { const m = new THREE.Sprite(new THREE.Sp
 // 문 위 아이콘: 글꼴 없이 직접 그린다
 export const ICON = {
   boon: x => { x.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i % 2 ? 12 : 34; x.lineTo(64 + Math.sin(a) * r, 64 - Math.cos(a) * r); } x.fill(); },
+  skill: x => { x.beginPath(); x.moveTo(32, 38); x.quadraticCurveTo(50, 30, 61, 42); x.lineTo(61, 92); x.quadraticCurveTo(50, 80, 32, 86); x.fill(); x.beginPath(); x.moveTo(96, 38); x.quadraticCurveTo(78, 30, 67, 42); x.lineTo(67, 92); x.quadraticCurveTo(78, 80, 96, 86); x.fill(); },
   elite: x => { x.beginPath(); x.arc(64, 56, 24, Math.PI, 0); x.lineTo(88, 72); x.lineTo(76, 76); x.lineTo(76, 90); x.lineTo(52, 90); x.lineTo(52, 76); x.lineTo(40, 72); x.fill(); x.globalCompositeOperation = 'destination-out'; x.beginPath(); x.arc(54, 60, 7, 0, 7); x.arc(74, 60, 7, 0, 7); x.fill(); x.globalCompositeOperation = 'source-over'; },
   gold: x => { for (const [a, b] of [[48, 78], [80, 78], [64, 50]]) { x.beginPath(); x.arc(a, b, 16, 0, 7); x.fill(); } x.globalCompositeOperation = 'destination-out'; for (const [a, b] of [[48, 78], [80, 78], [64, 50]]) { x.beginPath(); x.arc(a, b, 8, 0, 7); x.lineWidth = 3; x.stroke(); } x.globalCompositeOperation = 'source-over'; },
   spring: x => { x.beginPath(); x.moveTo(64, 92); x.bezierCurveTo(22, 62, 34, 32, 64, 50); x.bezierCurveTo(94, 32, 106, 62, 64, 92); x.fill(); },
   shop: x => { x.beginPath(); x.moveTo(50, 48); x.lineTo(78, 48); x.bezierCurveTo(104, 70, 96, 94, 64, 94); x.bezierCurveTo(32, 94, 24, 70, 50, 48); x.fill(); x.fillRect(50, 34, 28, 9); },
   boss: x => { x.beginPath(); x.moveTo(30, 86); x.lineTo(26, 44); x.lineTo(46, 62); x.lineTo(64, 34); x.lineTo(82, 62); x.lineTo(102, 44); x.lineTo(98, 86); x.fill(); },
 };
-export const DOORC = { boon: '#ffb45a', elite: '#ff5f5f', gold: '#ffe066', spring: '#7af0b8', shop: '#6fc8ff', boss: '#ff4a2a' };
+export const DOORC = { boon: '#ffb45a', skill: '#c9a2ff', elite: '#ff5f5f', gold: '#ffe066', spring: '#7af0b8', shop: '#6fc8ff', boss: '#ff4a2a' };
 function iconTex(k) { if (iconCache[k]) return iconCache[k]; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(18,14,20,.88)'; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = DOORC[k]; x.stroke(); const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const y = c2.getContext('2d'); y.fillStyle = DOORC[k]; ICON[k](y); x.drawImage(c2, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return iconCache[k] = t; }
 
 export function buildStage(L, torchLights) {
