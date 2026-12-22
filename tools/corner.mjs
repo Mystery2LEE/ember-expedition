@@ -1,0 +1,5 @@
+// 원거리 적이 구석에 몰렸을 때 가만히 서 있는 시간을 잰다. 사용: node corner.mjs [sim.js 경로]
+const {World,hyp}=await import(process.argv[2]||'/home/user/game/src/sim.js');let still=0,tot=0,hold=0;
+for(let s=0;s<30;s++)for(const t of ['archer','mage','hexer']){const w=new World({seed:s*7+1,startRoom:16,players:[{hero:'knight'}]});const p=w.players[0];p.st.maxhp=p.hp=1e9;w.waves=[[]];w.wave=0;w.phase='fight';w.spawnLock=1e9;const L=w.level;let best=null,bd=-1;for(let j=0;j<L.H;j++)for(let i=0;i<L.W;i++)if(L.cell[j][i]){const x=L.ox+i*4,z=L.oz+j*4,d=Math.abs(x)+Math.abs(z);if(d>bd){bd=d;best=[x,z]}}
+ const e=w.spawn(t,best[0]+Math.sign(best[0]),best[1]+Math.sign(best[1]));e.st='chase';let run=0;for(let k=0;k<600;k++){const d=hyp(e.x-p.x,e.z-p.z)||1;if(d>2.4){const v=Math.min(6*.0167,d);p.x+=(e.x-p.x)/d*v;p.z+=(e.z-p.z)/d*v}p.grace=0;const x=e.x,z=e.z;w.update(1/60);if(!w.enemies.includes(e))break;if(k<120||e.st==='wind')continue;tot++;if(hyp(e.x-x,e.z-z)*60<.6){still++;run++;hold=Math.max(hold,run)}else run=0}}
+console.log('도망 중 멈춰 있던 비율',(still/tot*100).toFixed(1)+'%','가장 오래 멈춤',(hold/60).toFixed(1)+'초');

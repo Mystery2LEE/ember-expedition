@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../lib/jsm/utils/BufferGeometryUtils.js';
+import { GEAR } from './gear.js';
 import { clone as skClone } from '../lib/jsm/utils/SkeletonUtils.js';
 
 const FILES = ['knight', 'barbarian', 'mage', 'rogue', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'anims_hero', 'anims_skel', 'props_dungeon', 'props_grave', 'props_weapon'];
@@ -25,7 +26,9 @@ export async function loadAssets(onProg) {
   A.chars.sk_minion = proto(got.sk_minion, 'skel', null, [['handslotr', W('Skeleton_Blade')]]);
   A.chars.sk_minion_bomb = proto(got.sk_minion, 'skel', null, [['handslotr', W('smokebomb'), 2.6]]);
   A.chars.sk_warrior = proto(got.sk_warrior, 'skel', null, [['handslotr', W('Skeleton_Axe')], ['handslotl', W('Skeleton_Shield_Large_A')]]);
-  A.chars.sk_keeper = proto(got.sk_warrior, 'skel', null, [['handslotr', W('axe_2handed'), 1.25]]);
+  A.chars.b_keeper = { ...proto(got.sk_warrior, 'skel'), gear: GEAR.keeper };
+  A.chars.b_necro = { ...proto(got.sk_mage, 'skel', null, [['handslotr', W('Skeleton_Staff'), 1.15]]), gear: GEAR.necro }; A.chars.b_hunter = { ...proto(got.sk_rogue, 'skel', null, [['handslotr', W('Skeleton_Crossbow'), 1.3]]), gear: GEAR.hunter };
+  A.chars.b_jarl = { ...proto(got.barbarian, 'hero', n => !/Round_Shield|Hat/.test(n)), gear: GEAR.jarl }; A.chars.king.gear = GEAR.king;
   A.chars.sk_rogue = proto(got.sk_rogue, 'skel', null, [['handslotr', W('Skeleton_Crossbow')]]);
   A.chars.sk_stalker = proto(got.sk_rogue, 'skel', null, [['handslotr', W('dagger')], ['handslotl', W('dagger')]]);
   A.chars.sk_mage = proto(got.sk_mage, 'skel', null, [['handslotr', W('Skeleton_Staff')]]);
@@ -93,6 +96,7 @@ export class Actor {
     this.model.traverse(o => { if (o.isSkinnedMesh) this.body = o; if (o.isBone || o.name) this.bones[o.name] = o; });
     this.mat = charMat(P.map); this.u = this.mat.userData.u; this.body.material = this.mat; this.body.castShadow = true; this.body.receiveShadow = true; this.body.frustumCulled = false; this.ex = [];
     for (const [bn, p, sc] of P.extra) { const m = new THREE.Mesh(p.geo, envMat(p.map)); m.scale.setScalar(sc); m.castShadow = true; this.bones[bn]?.add(m); this.ex.push(m); }
+    if (P.gear) { this.tick = P.gear((bn, m) => this.bones[bn]?.add(m), this.model); this.gt = 0; }
     this.mixer = new THREE.AnimationMixer(this.model); this.clips = A.clips[P.rig]; this.cur = { up: null, lo: null }; this.acts = {}; this.busy = 0; this.flash = 0;
   }
   has(n) { return !!this.clips[n]; }
@@ -105,7 +109,7 @@ export class Actor {
   // 한 번 재생. dur 초에 맞춰 속도를 조절한다. lo 가 거짓이면 다리는 계속 달린다
   once(name, dur, lo = true, fade = .06) { const c = this.clips[name]; if (!c) return; const o = { ts: c.dur / dur, loop: false, fade, restart: true }; this.layer('up', name, o); if (lo) this.layer('lo', name, o); this.busy = dur; this.busyLo = lo; }
   setFlash(r, g, b, t = .1, k = .85) { this.flashK = k; this.u.uFlash.value.set(r, g, b, k); this.flash = this.flashT = t; }
-  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } this.mixer.update(dt); }
+  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } this.mixer.update(dt); this.tick?.(this.gt += dt); }
   reset() { this.mixer.stopAllAction(); this.cur = { up: null, lo: null }; this.busy = 0; this.u.uDis.value = 0; this.u.uFlash.value.w = 0; this.u.uHeat.value = 0; this.u.uTint.value.set(1, 1, 1); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.visible = true; this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.ex.forEach(m => m.visible = true); }
 }
 const pool = {};

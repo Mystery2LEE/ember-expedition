@@ -42,7 +42,8 @@ function decalMat(add) { return new THREE.ShaderMaterial({ transparent: true, de
    else if(uT<6.5){ float k=n(vU*4.+vec2(0.,-uTime*1.6))*n(vU*7.-vec2(uTime,.3)); a=smoothstep(1.,.55,d+.25*n(vU*5.))*(.25+2.2*k)*smoothstep(0.,.06,uP)*smoothstep(1.,.85,uP); c=mix(uC,vec3(2.2,1.5,.4),k*1.6); }
    else if(uT<7.5){ float an=atan(vU.x,vU.y)/uW; float u=an*.5+.5; if(u<0.||u>1.||d>1.) discard; if(uK<0.) u=1.-u; float head=uP*1.55; float tr=smoothstep(head-.75,head,u)*step(u,head); float band=smoothstep(.38,.8,d)*smoothstep(1.,.93,d); float st=.55+.6*n(vec2(d*26.,u*3.)); a=tr*band*st*smoothstep(1.,.62,uP)*1.5; c=mix(uC,vec3(2.4),smoothstep(.8,.94,d)*tr*.8); }
    else { float an=atan(vU.x,vU.y)+uTime*.8; float r1=smoothstep(.03,0.,abs(d-.94)),r2=smoothstep(.02,0.,abs(d-.7)); float sp=smoothstep(.06,0.,abs(sin(an*3.))*d-.0)*step(.3,d)*step(d,.7); float tk=step(.72,d)*step(d,.92)*step(.5,fract(an*3.82)); a=(r1+r2+sp*.6+tk*.35)*smoothstep(0.,.15,uP)*smoothstep(1.,.7,uP); if(d>1.) discard; }
-   a*=uA; if(a<.004) discard; gl_FragColor=vec4(c,a); }` }); }
+   if(uT<3.5) c=mix(uC,vec3(1.,.86,.82),smoothstep(.62,1.,a)*.75);
+   a=min(a*uA,1.); if(a<.004) discard; gl_FragColor=vec4(c,a); }` }); }
 
 export class FX {
   constructor(scene) {
@@ -63,7 +64,7 @@ export class FX {
   glow(x, y, z, c, s, t = .15, i = 2) { C.set(c); this.add.add(x, y, z, 0, 0, 0, t, s, s * 1.5, C.r * i, C.g * i, C.b * i, .8, 1); }
   smoke(x, y, z, n, c, s = 1, o = {}) { C.set(c); for (let i = 0; i < n; i++) { const a = R(TAU), v = R(.4, 1) * (o.v ?? 3); this.smk.add(x + R(-.3, .3), y + R(.3), z + R(-.3, .3), Math.sin(a) * v, R(.3, 1.4), Math.cos(a) * v, R(.5, 1.1), s * .5, s * R(1.2, 2), C.r, C.g, C.b, o.al ?? .35, 2, -.4, 2.4); } }
   fire(x, y, z, n, s = 1, v = 3) { for (let i = 0; i < n; i++) { const a = R(TAU), k = R(); this.add.add(x + R(-.3, .3) * s, y, z + R(-.3, .3) * s, Math.sin(a) * v * k, R(1.5, 5), Math.cos(a) * v * k, R(.25, .6), R(.3, .55) * s, .05, 2.4, R(.5, 1.1), .12, .8, 1, -2, 2); } }
-  slash(x, z, a, r, arc, c, dir, y = 1.15, dur = .2) { this.decal({ t: 7, x, z, a, r: r * 1.12, arc, c, dur, y, k: dir, rx: .12 * dir, hdr: 1.7, rz: .1 * dir }); }
+  slash(x, z, a, r, arc, c, dir, y = 1.15, dur = .2, al = 1) { this.decal({ t: 7, x, z, a, r: r * 1.12, arc, c, dur, y, k: dir, rx: .12 * dir, hdr: .5 + 1.2 * al, al, rz: .1 * dir }); }
   bolt(x1, z1, x2, z2, c = 0xffe45e) { let px = x1, pz = z1; const n = 6; for (let i = 1; i <= n; i++) { const t = i / n, x = x1 + (x2 - x1) * t + (i < n ? R(-.45, .45) : 0), z = z1 + (z2 - z1) * t + (i < n ? R(-.45, .45) : 0); this.beam(px, pz, x, z, .16, c, .16); px = x; pz = z; } this.glow(x2, 1.2, z2, c, 1.1, .16, 1.6); }
   beam(x1, z1, x2, z2, w, c, t, y = 1.2) { const m = this.bp?.pop() || new THREE.Mesh(this.bgeo, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.material.color.set(c).multiplyScalar(2.2); const L = Math.hypot(x2 - x1, z2 - z1); m.position.set((x1 + x2) / 2, y, (z1 + z2) / 2); m.rotation.set(-Math.PI / 2, 0, Math.atan2(x2 - x1, z2 - z1) + Math.PI, 'YXZ'); m.rotation.set(-Math.PI / 2, Math.atan2(x2 - x1, z2 - z1), 0, 'YXZ'); m.scale.set(w, L, 1); m.renderOrder = 7; this.scene.add(m); this.beams.push({ m, t, d: t, w }); }
 
@@ -77,6 +78,12 @@ export class FX {
       case 'slam': ring(0xffc080, r * 1.15); dust(18); rock(16, 0x6d6560); this.decal({ t: 5, x, z, r, c: 0x201510, dur: 4, add: false, a: R(6) }); this.kick(.6); this.light(x, 2, z, 0xffb060, 50, .25); return 'slam';
       case 'crack': dust(10); rock(8, 0x6d6560); ring(0xffd0a0, r, .3, 1); this.kick(.26); return 'slam';
       case 'shock': ring(0xdfe8ff, r, .35); dust(8); this.kick(.16); return 'hit2';
+      case 'weak': ring(0x7df0ff, r * 1.5, .3, 2.2); this.glow(x, 1.2, z, 0x9af4ff, 1.5, .16, 1.6); this.spark(x, 1.3, z, 14, 0x7df0ff, 13); this.kick(.22); return 'crit';
+      case 'pop': ring(0xffb040, r, .3, 1.7); this.fire(x, .8, z, 14, r * .35, r * 2); this.spark(x, 1, z, 10, 0xffc060, 11); this.light(x, 2, z, 0xff9a40, 45, .25); this.kick(.16); return 'boom';
+      case 'portal': this.decal({ t: 8, x, z, r, c: 0xff3a60, dur: 1, hdr: 1.8 }); this.decal({ t: 3, x, z, r, arc: .86, c: 0xff2038, dur: 1, add: false }); this.smoke(x, .4, z, 6, 0x2a0a1c, 1.2); return 'dark';
+      case 'haven': this.decal({ t: 8, x, z, r: 3.7, c: 0x7af0b8, dur: r + .2, hdr: 2.2 }); this.pool({ x, z, r: 3.2, c: 0x7af0b8, t: r, k: 0 }); this.light(x, 3, z, 0x7af0b8, 90, r + .4); return 'ready';
+      case 'grave': ring(0xffd0a0, r, .3, 1); dust(12); rock(10, 0x6d6560); this.kick(.3); return 'slam';
+      case 'grl': case 'sweep': { const L = k === 'grl' ? 8 : 20, c = k === 'grl' ? 0xff4a50 : 0xff5a18, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; this.beam(x, z, ex, ez, 1.5, c, .24, .5); this.beam(x, z, ex, ez, .4, 0xffffff, .16, .6); for (let i = 1; i < L; i += 1.7) { const X = x + Math.sin(r) * i, Z = z + Math.cos(r) * i; if (k === 'grl') this.deb.add(X, .2, Z, R(-2, 2), R(3, 7), R(-2, 2), R(.1, .24), 0x6d6560, .9); else this.fire(X, .3, Z, 1, .9, 1); } this.kick(.16); return k === 'grl' ? 'slam' : 'boom'; }
       case 'thorn': ring(0xff9a9a, r, .3); return 'hit2';
       case 'cry': ring(0x6fb4ff, r, .55); ring(0xffffff, r * .7, .4, 1); this.decal({ t: 8, x, z, r: r * .8, c: 0x6fb4ff, dur: .9, hdr: 1.4 }); this.light(x, 2, z, 0x6fb4ff, 60, .5); this.kick(.25); return 'cry';
       case 'nova': ring(0x9fe4ff, r, .5, 2); ring(0x5fb0ff, r * .75, .6); for (let i = 0; i < 40; i++) { const a = R(TAU), v = R(6, 16); this.add.add(x, .7, z, Math.sin(a) * v, R(0, 3), Math.cos(a) * v, R(.3, .7), .16, .04, 1, 2, 3, 1, 0, 3, 3); } this.light(x, 2, z, 0x80d0ff, 70, .5); this.kick(.25); return 'ice';
@@ -96,7 +103,7 @@ export class FX {
       case 'dash': dust(12); this.kick(.35); return 'dashb';
       case 'holyl': case 'voltl': { const L = k === 'holyl' ? 17 : 15, c = k === 'holyl' ? 0xffd070 : 0xffe45e, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; if (k === 'holyl') this.beam(x, z, ex, ez, 3.4, c, .2, .7); this.beam(x, z, ex, ez, k === 'holyl' ? 1.2 : .5, 0xffffff, .18, .8); if (k === 'voltl') for (let q = 0; q < 3; q++) this.bolt(x, z, ex, ez); for (let i = 1; i < L; i += 1.4) this.spark(x + Math.sin(r) * i, .8, z + Math.cos(r) * i, 2, c, 7); this.light(x + Math.sin(r) * 4, 2, z + Math.cos(r) * 4, c, 70, .25); this.kick(.2); return k === 'holyl' ? 'hit2' : 'zap'; }
       case 'beam': case 'firel': case 'icel': case 'crackl': { const L = k === 'crackl' ? 12 : k === 'icel' ? 17 : 23, c = k === 'icel' ? 0x7fd8ff : k === 'beam' ? 0xb060ff : k === 'firel' ? 0xff7020 : 0xffc890, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; if (k !== 'crackl') { this.beam(x, z, ex, ez, 2.6, c, .3, .5); this.beam(x, z, ex, ez, .8, 0xffffff, .22, .6); } for (let i = 0; i < L; i += .8) { const X = x + Math.sin(r) * i, Z = z + Math.cos(r) * i; if (k === 'beam') this.add.add(X, .3, Z, R(-1, 1), R(2, 7), R(-1, 1), R(.2, .5), .2, .03, 1.4, .5, 2.6, 1, 0); else if (k === 'firel') this.fire(X, .3, Z, 2, 1, 1.5); else { this.deb.add(X, .2, Z, R(-2, 2), R(4, 8), R(-2, 2), R(.12, .28), k === 'icel' ? 0xbfe6ff : 0x6d6560, 1); this.smoke(X, .3, Z, 1, k === 'icel' ? 0xa8d0e8 : 0x8a7a6a, 1); } } this.kick(.4); return k === 'icel' ? 'ice' : k === 'firel' ? 'boom' : k === 'beam' ? 'dark' : 'slam'; }
-      case 'sword': case 'meteor': this.drops.push({ k, x, z, r, t: 0, d: k === 'sword' ? .28 : .45 }); this.decal({ t: 0, x, z, r, c: k === 'sword' ? 0x6fb4ff : 0xff7a2a, dur: .45, al: .6 }); return null;
+      case 'sword': case 'meteor': this.drops.push({ k, x, z, r, t: 0, d: k === 'sword' ? .28 : .45 }); this.decal({ t: 0, x, z, r, c: 0x7fd8ff, dur: .45, al: .45 }); return null;
     }
   }
   // 바닥에 남는 기운에서 피어오르는 입자

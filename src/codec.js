@@ -7,9 +7,9 @@ const N = AB.length, IX = {}; AB.forEach((c, i) => IX[c] = i);
 const e1 = v => AB[Math.max(0, Math.min(N - 1, v | 0))], e2 = v => { v = Math.max(0, Math.min(N * N - 1, Math.round(v))); return AB[(v / N) | 0] + AB[v % N]; };
 const d1 = (s, i) => IX[s[i]] ?? 0, d2 = (s, i) => d1(s, i) * N + d1(s, i + 1);
 const EL = 14;
-export function encEnemies(E) { let s = ''; for (const e of E) s += e2(e.id % (N * N)) + e1(e.D.i) + e2((e.x + 38) * 100) + e2((e.z + 38) * 100) + e1(((e.a % 6.2832 + 6.2832) % 6.2832) / 6.2832 * N) + e2(e.hp / e.max * (N * N - 1)) + e1(e.an) + e1(e.aq) + e1(flags(e)) + e1(e.af); return s; }
-export const flags = e => (e.burn ? 1 : 0) | (e.chl > 0 ? 2 : 0) | (e.frz > 0 ? 4 : 0) | (e.st === 'spawn' ? 8 : 0);
-export function decEnemies(s) { const o = []; if (typeof s !== 'string') return o; for (let i = 0; i + EL <= s.length && o.length < 60; i += EL) { const t = ENEMY_LIST[d1(s, i + 2)] || 'minion'; o.push({ id: d2(s, i), t, D: ENEMIES[t], x: d2(s, i + 3) / 100 - 38, z: d2(s, i + 5) / 100 - 38, a: d1(s, i + 7) / N * 6.2832, hp: d2(s, i + 8) / (N * N - 1), max: 1, an: d1(s, i + 10), aq: d1(s, i + 11), fl: d1(s, i + 12), af: d1(s, i + 13) & 3 }); } return o; }
+export function encEnemies(E) { let s = ''; for (const e of E) s += e2(e.id % (N * N)) + e1(e.D.i) + e2((e.x + 38) * 100) + e2((e.z + 38) * 100) + e1(((e.a % 6.2832 + 6.2832) % 6.2832) / 6.2832 * N) + e2(e.hp / e.max * (N * N - 1)) + e1(e.an) + e1(e.aq) + e1(flags(e)) + e1(e.af + (e.em || 0) * 4); return s; }
+export const flags = e => (e.burn ? 1 : 0) | (e.chl > 0 ? 2 : 0) | (e.frz > 0 ? 4 : 0) | (e.st === 'spawn' ? 8 : 0) | (e.mk > 0 ? 16 : 0) | (e.tired > 0 ? 32 : 0);
+export function decEnemies(s) { const o = []; if (typeof s !== 'string') return o; for (let i = 0; i + EL <= s.length && o.length < 60; i += EL) { const t = ENEMY_LIST[d1(s, i + 2)] || 'minion'; o.push({ id: d2(s, i), t, D: ENEMIES[t], x: d2(s, i + 3) / 100 - 38, z: d2(s, i + 5) / 100 - 38, a: d1(s, i + 7) / N * 6.2832, hp: d2(s, i + 8) / (N * N - 1), max: 1, an: d1(s, i + 10), aq: d1(s, i + 11), fl: d1(s, i + 12), af: d1(s, i + 13) & 3, em: d1(s, i + 13) >> 2 }); } return o; }
 
 const boonsStr = b => Object.entries(b).map(([k, l]) => k + l).join(''); const boonsObj = s => { const o = {}; for (let i = 0; i + 3 <= (s || '').length; i += 3) o[s.slice(i, i + 2)] = +s[i + 2] || 0; return o; };
 const off = l => l && l.map(o => [o.id, o.l, o.r, o.c || 0, o.sold || 0]), doff = l => Array.isArray(l) ? l.slice(0, 5).map(a => ({ id: String(a[0]), l: +a[1], r: +a[2], c: +a[3], sold: +a[4] })) : null;

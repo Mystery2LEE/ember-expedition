@@ -8,53 +8,61 @@ export const PR = 0.55; // 플레이어 반지름
 // dur: 동작 전체 길이(초), hit: 타격이 들어가는 시점(비율), mul: 공격력 배수, kb: 밀치기
 export const HEROES = {
   knight: {
+    basic: ['방패잡이 검술', '세 번째 공격이 적을 기절시키고, 맞히면 보호막 6을 얻습니다'],
     name: '기사', title: '꺼지지 않는 방패', model: 'knight', color: 0x6fb4ff, css: '#6fb4ff',
     hp: 135, atk: 21, speed: 1.0, diff: '쉬움',
     desc: '검과 방패로 앞을 여는 선봉. 동료까지 보호막으로 감쌉니다.',
     combo: [
-      { anim: '1H_Melee_Attack_Slice_Horizontal', dur: .46, hit: .38, mul: 1.0, kb: 3, lunge: 2.4, shape: { t: 'cone', r: 3.3, arc: 68 * DEG } },
-      { anim: '1H_Melee_Attack_Slice_Diagonal', dur: .46, hit: .38, mul: 1.05, kb: 3, lunge: 2.4, shape: { t: 'cone', r: 3.3, arc: 68 * DEG } },
-      { anim: '1H_Melee_Attack_Chop', dur: .62, hit: .44, mul: 1.9, kb: 9, lunge: 3.6, shape: { t: 'cone', r: 3.9, arc: 50 * DEG } },
+      { anim: '1H_Melee_Attack_Slice_Horizontal', dur: .46, hit: .38, mul: 1.0, kb: 3, shape: { t: 'cone', r: 3.7, arc: 68 * DEG } },
+      { anim: '1H_Melee_Attack_Slice_Diagonal', dur: .46, hit: .38, mul: 1.05, kb: 3, shape: { t: 'cone', r: 3.7, arc: 68 * DEG } },
+      { anim: '1H_Melee_Attack_Chop', dur: .62, hit: .44, mul: 1.9, kb: 9, shape: { t: 'cone', r: 4.3, arc: 52 * DEG } },
     ],
     h: ['검기', '세 번째 베기가 관통하는 검기를 날립니다'],
   },
   barbarian: {
+    basic: ['쓸어베기', '한 번에 여럿을 맞힐수록 세집니다(한 명마다 +12%, 최대 +60%). 휘두르는 동안 받는 피해 -20%'],
     name: '야만전사', title: '부러진 산의 도끼', model: 'barbarian', color: 0xff8a4a, css: '#ff8a4a',
     hp: 148, atk: 27, speed: .96, diff: '보통',
     desc: '느리지만 한 번 휘두르면 방 절반이 비는 양손도끼. 맞으면서 버팁니다.',
     combo: [
-      { anim: '2H_Melee_Attack_Slice', dur: .66, hit: .42, mul: 1.15, kb: 6, lunge: 2, shape: { t: 'cone', r: 4.0, arc: 88 * DEG } },
-      { anim: '2H_Melee_Attack_Chop', dur: .8, hit: .46, mul: 1.6, kb: 8, lunge: 2.6, shape: { t: 'cone', r: 4.3, arc: 48 * DEG } },
-      { anim: '2H_Melee_Attack_Spinning', dur: .62, hit: .4, mul: 1.7, kb: 11, lunge: 1.4, shape: { t: 'circle', r: 4.1 } },
+      { anim: '2H_Melee_Attack_Slice', dur: .66, hit: .42, mul: 1.15, kb: 6, shape: { t: 'cone', r: 4.4, arc: 92 * DEG } },
+      { anim: '2H_Melee_Attack_Chop', dur: .8, hit: .46, mul: 1.6, kb: 8, shape: { t: 'cone', r: 4.8, arc: 50 * DEG } },
+      { anim: '2H_Melee_Attack_Spinning', dur: .62, hit: .4, mul: 1.7, kb: 11, shape: { t: 'circle', r: 4.5 } },
     ],
     h: ['분노의 상처', '잃은 체력 비율만큼 피해 최대 +35%'],
   },
   mage: {
+    basic: ['불씨 새기기', '맞은 적에게 불씨가 쌓입니다. 세 번째 탄환이 불씨를 한꺼번에 터뜨려 주변까지 태웁니다'],
     name: '마법사', title: '마지막 화로지기', model: 'mage', color: 0xb58bff, css: '#b58bff',
     hp: 130, atk: 28, speed: 1.03, diff: '보통',
     desc: '멀리서 불과 얼음을 던지는 화력 담당. 붙잡히면 약합니다.',
     combo: [
-      { anim: 'Spellcast_Shoot', dur: .36, hit: .4, mul: .95, kb: 1.5, lunge: 0, proj: { spd: 25, r: .55, ttl: .75, k: 0 } },
-      { anim: 'Spellcast_Shoot', dur: .36, hit: .4, mul: .95, kb: 1.5, lunge: 0, proj: { spd: 25, r: .55, ttl: .75, k: 0 } },
-      { anim: '2H_Melee_Attack_Stab', dur: .56, hit: .42, mul: 1.7, kb: 6, lunge: 0, proj: { spd: 28, r: .85, ttl: .75, k: 1, pierce: 3 } },
+      { anim: 'Spellcast_Shoot', dur: .36, hit: .4, mul: .95, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
+      { anim: 'Spellcast_Shoot', dur: .36, hit: .4, mul: .95, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
+      { anim: '2H_Melee_Attack_Stab', dur: .56, hit: .42, mul: 1.7, kb: 6, proj: { spd: 28, r: .6, ttl: .75, k: 1, pierce: 3 } },
     ],
     h: ['갈래 주문', '기본 공격이 탄환을 더 발사합니다'],
   },
   rogue: {
+    basic: ['등 뒤의 칼', '적의 뒤나 옆을 베면 반드시 치명타이고 피해가 25% 늘어납니다. 구르기가 한 번 더 있습니다'],
     name: '도적', title: '그을린 두 자루', model: 'rogue', color: 0x6de0a0, css: '#6de0a0',
-    hp: 130, atk: 17.5, speed: 1.1, diff: '어려움',
-    desc: '가장 빠른 손과 발. 치명타와 순간이동으로 파고들고, 준 피해의 2%를 회복합니다.',
+    hp: 138, atk: 19, speed: 1.1, diff: '어려움',
+    desc: '가장 빠른 손과 발. 적의 등 뒤로 돌아가 치명타를 꽂습니다.',
     combo: [
-      { anim: '1H_Melee_Attack_Slice_Diagonal', dur: .3, hit: .36, mul: .95, kb: 1.5, lunge: 2.2, shape: { t: 'cone', r: 3.0, arc: 62 * DEG } },
-      { anim: 'Dualwield_Melee_Attack_Slice', dur: .32, hit: .38, mul: 1.05, kb: 1.5, lunge: 2.2, shape: { t: 'cone', r: 3.0, arc: 62 * DEG } },
-      { anim: 'Dualwield_Melee_Attack_Chop', dur: .46, hit: .4, mul: 1.9, kb: 6, lunge: 3.4, shape: { t: 'cone', r: 3.4, arc: 46 * DEG } },
+      { anim: '1H_Melee_Attack_Slice_Diagonal', dur: .3, hit: .36, mul: .95, kb: 1.5, shape: { t: 'cone', r: 3.4, arc: 64 * DEG } },
+      { anim: 'Dualwield_Melee_Attack_Slice', dur: .32, hit: .38, mul: 1.05, kb: 1.5, shape: { t: 'cone', r: 3.4, arc: 64 * DEG } },
+      { anim: 'Dualwield_Melee_Attack_Chop', dur: .46, hit: .4, mul: 1.9, kb: 6, shape: { t: 'cone', r: 3.8, arc: 48 * DEG } },
     ],
     h: ['연쇄 투척', '치명타 때 가까운 적에게 단검이 날아갑니다'],
   },
 };
 export const HERO_IDS = Object.keys(HEROES);
 
-export const DASH = { dist: 5.6, dur: .2, cd: 1.05, inv: .26, charges: 2 };
+// 구르기는 피하는 데 쓰는 것이지 달리는 방법이 아니다. rec: 구른 뒤 느려지는 시간(이어서 굴러도 걷는 것과 비슷한 속도)
+export const DASH = { dist: 4.4, dur: .24, cd: 2.5, inv: .3, charges: 2, rec: .42 };
+// 기본 공격, Q, 구르기를 잇는 연계. edge: 구른 뒤 다음 기본 공격, mark: Q 에 맞은 적의 약점, cut: 기본 공격이 맞을 때마다 줄어드는 Q 대기 시간
+export const LINK = { edge: 1.5, edgeT: 1.4, mark: 1.8, markT: 5, cut: .45 };
+export const GRACE = { hit: .8, enter: 2.4, raise: 2 };
 
 // 축복. el: 색 계열. co: 2인일 때만 등장. f(s, 레벨): 능력치에 적용
 export const BOONS = {
@@ -66,13 +74,13 @@ export const BOONS = {
   kb: { n: '묵직한 마무리', el: 'steel', d: l => `세 번째 공격이 충격파를 일으켜 공격력 ${50 * l}%의 피해`, f: (s, l) => { s.shock = .5 * l; } },
   hp: { n: '두꺼운 가죽', el: 'heart', d: l => `최대 체력 +${22 * l}, 고를 때 그만큼 회복`, f: (s, l) => { s.hp += 22 * l; } },
   dr: { n: '잿빛 피부', el: 'heart', d: l => `받는 피해 -${7 * l}%`, f: (s, l) => { s.dr *= 1 - .07 * l; } },
-  ls: { n: '피의 갈증', el: 'heart', d: l => `준 피해의 ${(1.2 * l).toFixed(1)}%만큼 회복`, f: (s, l) => { s.ls += .012 * l; } },
+  ls: { n: '피의 갈증', el: 'heart', d: l => `준 피해의 ${(.6 * l).toFixed(1)}%만큼 회복. 1초에 최대 체력의 2%까지`, f: (s, l) => { s.ls += .006 * l; } },
   sh: { n: '여명의 막', el: 'heart', d: l => `방에 들어설 때 보호막 ${14 * l}`, f: (s, l) => { s.shield += 14 * l; } },
   rg: { n: '따뜻한 재', el: 'heart', d: l => `방을 정리하면 체력 ${7 * l} 회복`, f: (s, l) => { s.regen += 7 * l; } },
   th: { n: '가시 갑옷', el: 'heart', d: l => `맞으면 주변에 공격력 ${90 * l}%의 피해`, f: (s, l) => { s.thorn = .9 * l; } },
   fi: { n: '불씨 칼날', el: 'fire', d: l => `공격이 불을 붙입니다. 3초 동안 매초 공격력 ${22 * l}%`, f: (s, l) => { s.burn = .22 * l; } },
   fx: { n: '연쇄 폭발', el: 'fire', d: l => `처치한 적이 폭발해 공격력 ${70 * l}%의 피해`, f: (s, l) => { s.boom = .7 * l; } },
-  fd: { n: '불꽃 구르기', el: 'fire', d: l => `구르기 지점이 폭발해 공격력 ${80 * l}%의 피해`, f: (s, l) => { s.fdash = .8 * l; } },
+  fd: { n: '불꽃 구르기', el: 'fire', d: l => `구르기 지점이 폭발해 공격력 ${140 * l}%의 피해`, f: (s, l) => { s.fdash = 1.4 * l; } },
   ic: { n: '서리 손길', el: 'ice', d: l => `공격이 적을 ${15 + 7 * l}% 느리게 합니다. 5번 쌓이면 얼어붙습니다`, f: (s, l) => { s.chill = .15 + .07 * l; } },
   ib: { n: '산산조각', el: 'ice', d: l => `느려지거나 언 적에게 피해 +${20 * l}%`, f: (s, l) => { s.shatter = .2 * l; } },
   li: { n: '번개 사슬', el: 'volt', d: l => `22% 확률로 번개가 적 ${2 + l}명에게 튑니다`, f: (s, l) => { s.chain = 2 + l; } },
@@ -97,7 +105,8 @@ export const shopPrice = (r, room, co, meta = {}) => Math.round(SHOP.base[r] * (
 // 함께하는 인원(1~4)에 따라 달라지는 값. budget: 적의 수, hp·boss: 체력, dmg: 피해, gold: 금화 한 번에 받는 양(적이 많아진 만큼 줄인다), cap: 동시에 나오는 적
 export const MAXP = 4;
 export const PARTY = { budget: [1, 1.4, 1.95, 2.5], hp: [1, 1.4, 1.95, 2.5], boss: [1, 1.8, 3.1, 4.5], dmg: [.88, 1.02, 1.24, 1.42], gold: [1, 1, .76, .62], cap: [34, 34, 40, 46] };
-export const PCOL = ['#fff2d8', '#7af0b8', '#7fc4ff', '#ffa9dc']; // 자리별 이름과 고리 색
+export const PCOL = ['#fff2d8', '#7af0b8', '#6fb8ff', '#c9a0ff']; // 자리별 이름과 고리 색. 붉은 계열은 적만 쓴다
+export const MINE = 0xffd23d, FOEC = 0xff2038; // 내 고리는 늘 금색, 적과 적의 공격은 늘 붉은색
 export const EL = {
   steel: { n: '강철', c: '#d7dee8' }, heart: { n: '심장', c: '#ff7d86' }, fire: { n: '불꽃', c: '#ff9440' }, ice: { n: '서리', c: '#7fd6ff' },
   volt: { n: '번개', c: '#ffe066' }, void: { n: '공허', c: '#c48bff' }, pact: { n: '서약', c: '#7af0b8' }, hero: { n: '고유', c: '#ffcf8a' },
@@ -125,9 +134,9 @@ export const emberGain = (n, meta = {}) => Math.round(n * (1 + mv(meta, 'em')));
 
 export function computeStats(hero, boons = {}, meta = {}) {
   const H = HEROES[hero];
-  const s = { dmg: 1, as: 1, crit: .06, critd: 1.6, hp: 0, hpm: 1, dr: 1, ls: 0, shield: 0, regen: 0, thorn: 0, burn: 0, boom: 0, fdash: 0, chill: 0, shatter: 0, chain: 0,
+  const s = { dmg: 1, as: 1, crit: .1, critd: 1.6, hp: 0, hpm: 1, dr: 1, ls: 0, shield: 0, regen: 0, thorn: 0, burn: 0, boom: 0, fdash: 0, chill: 0, shatter: 0, chain: 0,
     cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0 };
-  if (hero === 'rogue') { s.crit = .18; s.ls = .02; }
+  if (hero === 'rogue') { s.crit = .18; s.dash = 1; }
   for (const id in boons) { const b = BOONS[id], l = boons[id]; if (!b || !l) continue; if (b.hero != null) s[id] = l; else b.f(s, l); }
   s.hp += mv(meta, 'hp'); s.dmg += mv(meta, 'at'); s.crit += mv(meta, 'cr'); s.as += mv(meta, 'as'); s.critd += mv(meta, 'cx'); s.cdr *= 1 - mv(meta, 'cd'); s.ult += mv(meta, 'ul'); s.dr *= 1 - mv(meta, 'df'); s.regen += mv(meta, 'hl'); s.ms += mv(meta, 'ms'); s.dash += mv(meta, 'ds');
   s.maxhp = Math.max(20, Math.round((H.hp + s.hp) * s.hpm));
@@ -147,7 +156,7 @@ export const ENEMIES = {
   stalker: { i: 5, n: '그림자 해골', model: 'sk_rogue', scale: 1.02, hp: 72, speed: 5.0, r: .6, dmg: 16, gold: 6, cost: 3 },
   hexer: { i: 9, n: '서리 주술사', model: 'sk_mage', scale: 1.08, hp: 78, speed: 3.1, r: .6, dmg: 16, gold: 8, cost: 4, ranged: 1 },
   cinder: { i: 10, n: '불씨 망령', model: 'sk_minion', scale: 1.05, hp: 70, speed: 4.6, r: .6, dmg: 15, gold: 7, cost: 3 },
-  keeper: { i: 6, n: '묘지기 모르간', sub: '무덤을 지키는 도끼', model: 'sk_warrior', scale: 2.15, hp: 2100, speed: 3.5, r: 1.5, dmg: 24, gold: 120, boss: 1, heavy: 0 },
+  keeper: { i: 6, n: '묘지기 모르간', sub: '묘비를 휘두르는 무덤지기', model: 'sk_warrior', scale: 2.15, hp: 2100, speed: 3.5, r: 1.5, dmg: 24, gold: 120, boss: 1, heavy: 0 },
   necro: { i: 7, n: '사령술사 에레보스', sub: '죽음을 다시 부르는 자', model: 'sk_mage', scale: 1.95, hp: 5800, speed: 3.2, r: 1.3, dmg: 22, gold: 160, boss: 1, heavy: 0 },
   king: { i: 8, n: '잿불왕 이그나르', sub: '스스로 불을 끈 왕', model: 'knight', scale: 2.2, hp: 27000, speed: 4.4, r: 1.4, dmg: 27, gold: 300, boss: 1, heavy: 0 },
   hunter: { i: 11, n: '까마귀 사냥꾼 벨카', sub: '묘원에서 산 자를 쫓는 활', model: 'sk_rogue', scale: 1.95, hp: 9800, speed: 4.6, r: 1.25, dmg: 24, gold: 200, boss: 1, heavy: 0 },
