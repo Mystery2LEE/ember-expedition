@@ -38,7 +38,8 @@ export function buildStage(L, torchLights) {
     else { F.add('floor_dirt', x, 0.02, z, a, [1.07, 1, 1.07], DIRT.setRGB(.74, .62, .56).multiplyScalar(t * 1.02).clone()); if (R() < .3) F.add(pick(['path_A', 'path_B', 'path_C', 'path_D']), x + R() * 2 - 1, 0, z + R() * 2 - 1, R() * 6, 1, t); }
   }
   /* 벽 */
-  const ao = (x, z, w, a, d = 2.2) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshBasicMaterial({ map: aoTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.set(-Math.PI / 2, 0, a, 'YXZ'); m.rotation.y = a; m.rotation.z = 0; m.position.set(x + Math.sin(a) * (d / 2), .115, z + Math.cos(a) * (d / 2)); m.renderOrder = 1; g.add(m); };
+  const O = new THREE.Object3D(), AO = [], BL = [], ao = (x, z, w, a, d = 2.2) => { O.rotation.set(-Math.PI / 2, a, 0, 'YXZ'); O.position.set(x + Math.sin(a) * (d / 2), .115, z + Math.cos(a) * (d / 2)); O.scale.set(w, d, 1); O.updateMatrix(); AO.push(O.matrix.clone()); };
+  const shade = (x, z, r) => { O.rotation.set(0, 0, 0); O.position.set(x, .118, z); O.scale.set(r, 1, r); O.updateMatrix(); BL.push(O.matrix.clone()); };
   const doorAt = (x, z) => L.doors.find(d => Math.abs(d.x - x) < .1 && Math.abs(d.z - z) < .1); let tl = 0;
   const torch = (x, y, z, big) => { flames.push({ x, y, z, s: big ? 1.3 : 1 }); const s = glow(B.torch, 2.6, .55); s.position.set(x, y, z); g.add(s); anim.push(t => { s.material.opacity = .45 + Math.sin(t * 11 + x) * .05 + Math.sin(t * 23 + z) * .05; }); if (tl < torchLights.length) { const l = torchLights[tl++]; l.position.set(x, y + .5, z + .7); l.color.set(B.torch); l.userData.b = 34; } };
   torchLights.forEach(l => { l.userData.b = 0; });
@@ -56,7 +57,7 @@ export function buildStage(L, torchLights) {
     else for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (!ok(i + a, j) && !ok(i, j + b)) I.add('fence_pillar', x + a * h, 0, z + b * h, 0, 1.15, t);
   }
   /* 장애물과 장식 */
-  for (const s of L.solids) { I.add(s.n, s.x, 0, s.z, s.a); if (s.n === 'shrine_candles') torch(s.x, 1.9, s.z + .3); const b = blob(s.r * 1.7, .5); b.position.set(s.x, .118, s.z); g.add(b); }
+  for (const s of L.solids) { I.add(s.n, s.x, 0, s.z, s.a); if (s.n === 'shrine_candles') torch(s.x, 1.9, s.z + .3); shade(s.x, s.z, s.r * 1.7); }
   for (const s of L.decor) { const fl = /candle/.test(s.n); I.add(s.n, s.x, /bone|ribcage/.test(s.n) ? .22 : .06, s.z, s.a, /bone/.test(s.n) ? .8 : 1, 1); if (fl) { const q = glow(0xffb060, 1.1, .3); q.position.set(s.x, .95, s.z); g.add(q); } }
   L.breaks.forEach((s, i) => { const m = propMesh(s.n); m.position.set(s.x, 0, s.z); m.rotation.y = s.a; g.add(m); const b = blob(s.r * 1.5, .5); m.add(b); b.position.y = .118; S.breaks[i] = m; if (/jack|candle/.test(s.n)) { const q = glow(0xff9030, 1.6, .7); q.position.y = .7; m.add(q); } });
   /* 문 */
@@ -73,9 +74,12 @@ export function buildStage(L, torchLights) {
   const ext = Math.max(L.W, L.H) * TILE;
   if (bi === 2) { const gr = new THREE.Mesh(new THREE.PlaneGeometry(160, 160).rotateX(-Math.PI / 2), new THREE.MeshLambertMaterial({ color: 0x33272c })); gr.position.y = -.2; gr.receiveShadow = true; g.add(gr);
     for (let k = 0; k < 90; k++) { const a = R() * 6.283, d = 6 + R() * 26, x = Math.sin(a) * (L.W * 2 + d * .8), z = Math.cos(a) * (L.H * 2 + d * .7); if (L.isFloor(x, z) || L.isFloor(x + 3, z) || L.isFloor(x - 3, z) || L.isFloor(x, z - 4) || L.isFloor(x, z - 8) || L.isFloor(x, z + 3)) continue; const nr = k < 60 ? pick(['tree_pine_orange_large', 'tree_pine_orange_medium', 'tree_dead_large', 'tree_pine_yellow_small', 'tree_dead_medium']) : pick(['gravestone', 'grave_A_destroyed', 'gravemarker_B', 'grave_B', 'crypt']); I.add(nr, x, -.15, z, nr === 'crypt' ? 0 : R() * 6, .9 + R() * .4, .55 + R() * .3); } }
+  // 벽과 소품 아래의 그늘도 한 번에 그린다
+  for (const [l, geo, mat] of [[AO, AOG, amat ||= new THREE.MeshBasicMaterial({ map: aoTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })], [BL, bgeo, blobMat()]]) if (l.length) { const m = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false; m.renderOrder = 1; g.add(m); }
   F.build(g); I.build(g); return S;
 }
 function sealMat() { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uO: { value: 0 }, uC: { value: new THREE.Color(1, .6, .2) } }, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: 'varying vec2 v; uniform float uT,uO; uniform vec3 uC; void main(){ vec2 p=v*2.-1.; float s=sin(p.y*7.-uT*2.4+sin(p.x*4.+uT))*.5+.5; float e=smoothstep(1.,.2,length(p*vec2(1.,.92))); gl_FragColor=vec4(uC*(.35+s*1.5),e*uO*(.4+.5*s)); }' }); }
-const bgeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); let bmat;
-export function blob(r, o = .5) { bmat ||= new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 }); const m = new THREE.Mesh(bgeo, bmat); m.scale.set(r, 1, r); m.renderOrder = 1; return m; }
+const bgeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); const AOG = new THREE.PlaneGeometry(1, 1); let bmat, amat;
+const blobMat = () => bmat ||= new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
+export function blob(r) { const m = new THREE.Mesh(bgeo, blobMat()); m.scale.set(r, 1, r); m.renderOrder = 1; return m; }

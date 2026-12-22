@@ -47,7 +47,7 @@ class TabNet extends Base {
   async hostRoom(code, nick) { this.code = code; const f = () => this.c.postMessage({ t: 'open', id: this.id, code, nick }); f(); this.iv = setInterval(f, 1000); } closeLobby() { clearInterval(this.iv); this.c.postMessage({ t: 'shut', id: this.id }); }
   async joinRoom(code) { this.code = code; } send(o) { this.c.postMessage({ t: 'd', id: this.id, code: this.code, d: JSON.parse(JSON.stringify(o)) }); } leave() { if (this.code) { this.closeLobby(); this.c.postMessage({ t: 'bye', id: this.id, code: this.code }); } this.code = null; }
 }
-export const VER = '0.5.1';
+export const VER = '0.5.2';
 const PID = 'ember-expedition-v4-', GUESTS = 3;
 class PeerNet extends Base {
   constructor(P) { super(); this.kind = 'p2p'; this.P = P; this.cs = new Set(); this.gen = 0; const b = new URLSearchParams(location.search).get('broker'); this.opt = b ? { host: b.split(':')[0], port: +b.split(':')[1], path: '/', secure: false } : {}; addEventListener('pagehide', () => this.leave()); }

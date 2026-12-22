@@ -1,0 +1,4 @@
+import {open} from './shot.mjs';const {b,p}=await open('http://localhost:8123/?net=tab&seed=9&q=2',640,360);await p.waitForFunction(()=>window.__g&&__g.S.net,null,{timeout:60000});
+console.log(await p.evaluate(()=>{const g=__g,v=g.view,r=v.r;window.__stop=1;const K=()=>r.info.programs.map(p=>p.cacheKey.split(',')),k0=K();const at=[];const post=v.post.render;v.post.render=function(...a){const n=r.info.programs.length;post.apply(this,a);if(r.info.programs.length>n)at.push(n+'→'+r.info.programs.length)};
+g.H.solo();let c=performance.now();performance.now=()=>c;for(let i=0;i<6;i++){c+=16.7;g.step(c,true)}const f=q=>q.length+':'+q[0].slice(0,20);
+return JSON.stringify({at,neu:K().slice(k0.length).map(k=>{let best=null,bd=1e9;for(const q of k0){if(q.length!==k.length)continue;const d=k.map((x,i)=>x!==q[i]?i+': '+q[i].slice(0,50)+' ▶ '+x.slice(0,50):0).filter(Boolean);if(d.length<bd){bd=d.length;best=d}}return [f(k),best]})},null,1)}));await b.close();
