@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { A, propMesh } from './assets.js';
 import { rng, TILE } from './level.js';
-import { BIOMES, DOORS } from './data.js';
+import { BIOMES } from './data.js';
+import { Portal, bossGate, gateLight, GATEC } from './gates.js';
 
 class Inst { // 같은 소품을 한 번에 그린다
   constructor(tint) { this.tint = tint; this.m = new Map(); this.o = new THREE.Object3D(); }
@@ -25,12 +26,13 @@ export const ICON = {
   boss: x => { x.beginPath(); x.moveTo(30, 86); x.lineTo(26, 44); x.lineTo(46, 62); x.lineTo(64, 34); x.lineTo(82, 62); x.lineTo(102, 44); x.lineTo(98, 86); x.fill(); },
 };
 export const DOORC = { boon: '#ffb45a', skill: '#c9a2ff', elite: '#ff5f5f', gold: '#ffe066', spring: '#7af0b8', shop: '#6fc8ff', boss: '#ff4a2a' };
+export const doorColor = (t, biome) => t === 'boss' ? GATEC[biome] : DOORC[t];
 function iconTex(k) { if (iconCache[k]) return iconCache[k]; const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.fillStyle = 'rgba(18,14,20,.88)'; x.beginPath(); x.arc(64, 64, 58, 0, 7); x.fill(); x.lineWidth = 6; x.strokeStyle = DOORC[k]; x.stroke(); const c2 = document.createElement('canvas'); c2.width = c2.height = 128; const y = c2.getContext('2d'); y.fillStyle = DOORC[k]; ICON[k](y); x.drawImage(c2, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return iconCache[k] = t; }
 
 export function buildStage(L, torchLights) {
   const g = new THREE.Group(), I = new Inst(BIOMES[L.biome].tint), F = new Inst(BIOMES[L.biome].tint), R = rng(L.seed + 5), pick = a => a[(R() * a.length) | 0], B = BIOMES[L.biome], bi = B.base, tint = B.tint;
   const ok = (i, j) => j >= 0 && j < L.H && i >= 0 && i < L.W && !!L.cell[j][i]; const X = i => L.ox + i * TILE, Z = j => L.oz + j * TILE; const flames = [], anim = [];
-  const S = { g, L, breaks: [], doors: [], flames, anim, dispose() { g.removeFromParent(); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (/^(Plane|Circle|Cylinder)/.test(o.geometry?.type || '')) o.geometry.dispose(); }); } };
+  const S = { g, L, breaks: [], doors: [], flames, anim, dispose() { g.removeFromParent(); S.doors.forEach(D => { D.P.dispose(); D.ic.material.dispose(); }); g.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (/^(Plane|Circle|Cylinder)/.test(o.geometry?.type || '') && !o.geometry.userData.keep) o.geometry.dispose(); }); } };
   /* 바닥 */
   for (let j = 0; j < L.H; j++) for (let i = 0; i < L.W; i++) { if (!ok(i, j)) continue; const x = X(i), z = Z(j), t = .86 + R() * .2, a = (R() * 4 | 0) * Math.PI / 2, u = R();
     if (bi === 0) { if (u < .5) F.add('floor_tile_large', x, 0, z, a, 1, t); else if (u < .56) F.add('floor_tile_big_grate', x, 0, z, a, 1, t); else for (const [p, q] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) F.add(R() < .55 ? 'floor_tile_small' : pick(['floor_tile_small_broken_A', 'floor_tile_small_broken_B', 'floor_tile_small_weeds_A', 'floor_tile_small_weeds_B']), x + p, 0, z + q, (R() * 4 | 0) * Math.PI / 2, 1, t * (.94 + R() * .1)); }
@@ -45,7 +47,7 @@ export function buildStage(L, torchLights) {
   torchLights.forEach(l => { l.userData.b = 0; });
   for (let j = 0; j < L.H; j++) for (let i = 0; i < L.W; i++) { if (!ok(i, j)) continue; const x = X(i), z = Z(j), h = TILE / 2, t = .92 + R() * .12;
     if (!ok(i, j - 1)) { const d = doorAt(x, z - h); ao(x, z - h + .45, TILE, 0);
-      if (d) S.doors.push({ x, z: z - h, i });
+      if (d) ; // 문은 아래에서 따로 짓는다
       else if (bi === 2) { F.add(R() < .8 ? 'fence' : 'fence_broken', x, 0, z - h, 0, 1, t); if ((i + j) % 2 === 0) { I.add('post_lantern', x - 1.9, 0, z - h + .1, 0, 1, 1); torch(x - 1.9, 2.55, z - h + 1.15); } }
       else { const u = R(), n = u < .5 ? 'wall' : u < .62 ? 'wall_cracked' : u < .72 ? 'wall_arched' : u < .82 ? 'wall_gated' : u < .92 ? 'wall_pillar' : bi === 1 ? 'wall_shelves' : 'wall_archedwindow_gated'; I.add(n, x, 0, z - h, 0, 1, t);
         if (n === 'wall' && R() < .5) I.add(pick(bi === 0 ? ['banner_patternB_blue', 'banner_thin_blue', 'banner_blue', 'sword_shield'] : ['banner_patternA_red', 'banner_triple_red', 'banner_red', 'sword_shield_gold']), x, n[0] === 's' ? 2.4 : 0, z - h, 0, 1, 1); else if (n !== 'wall_shelves' && n !== 'wall_pillar' && (i + (L.seed & 1)) % 2 === 0) { I.add('torch_mounted', x, 2.1, z - h + .5); torch(x, 2.9, z - h + .95); } } }
@@ -62,11 +64,9 @@ export function buildStage(L, torchLights) {
   L.breaks.forEach((s, i) => { const m = propMesh(s.n); m.position.set(s.x, 0, s.z); m.rotation.y = s.a; g.add(m); const b = blob(s.r * 1.5, .5); m.add(b); b.position.y = .118; S.breaks[i] = m; if (/jack|candle/.test(s.n)) { const q = glow(0xff9030, 1.6, .7); q.position.y = .7; m.add(q); } });
   /* 문 */
   L.doors.forEach((d, k) => { const G = new THREE.Group(); G.position.set(d.x, 0, d.z); const fr = propMesh(bi === 2 ? 'arch_gate' : 'wall_doorway'); if (bi === 2) fr.geometry = A.props.arch.geo; G.add(fr); if (bi === 2) for (const s of [-1, 1]) { const c = propMesh('fence_pillar'); c.position.set(s * 2.1, 0, 0); G.add(c); }
-    const dark = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 3.2), new THREE.MeshBasicMaterial({ color: 0x050307 })); dark.position.set(0, 1.6, -.3); G.add(dark);
-    const seal = new THREE.Mesh(new THREE.PlaneGeometry(2.3, 3), sealMat()); seal.position.set(0, 1.5, .1); G.add(seal);
-    const ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })); ic.scale.setScalar(2.3); ic.position.set(0, 3.5, 1.1); ic.renderOrder = 9; ic.visible = false; G.add(ic); const gl = glow(0xffffff, 5, 0); gl.position.set(0, 1.6, .5); G.add(gl); g.add(G); S['door' + k] = { G, seal, ic, gl, type: null }; });
-  S.setDoors = (types, vote, vt) => { L.doors.forEach((d, k) => { const D = S['door' + k], t = types?.[types.length === 1 && L.doors.length > 1 ? (k ? 9 : 0) : k]; if (!D) return; if (D.type !== t) { D.type = t; D.ic.visible = !!t; if (t) { D.ic.material.map = iconTex(t); D.ic.material.needsUpdate = true; D.seal.material.uniforms.uC.value.set(DOORC[t]); D.gl.material.color.set(DOORC[t]); } } D.seal.material.uniforms.uO.value += ((t ? 1 : 0) - D.seal.material.uniforms.uO.value) * .06; D.gl.material.opacity = t ? (vote === k ? .85 : .4) : 0; D.ic.scale.setScalar(2.3 * (vote === k ? 1.2 : 1)); }); };
-  anim.push(t => { for (let k = 0; k < 2; k++) { const D = S['door' + k]; if (D) { D.seal.material.uniforms.uT.value = t; D.ic.position.y = 3.5 + Math.sin(t * 2 + k) * .12; } } });
+    const P = new Portal(bi === 2), ic = new THREE.Sprite(new THREE.SpriteMaterial({ transparent: true, depthTest: false })), iy = L.gate ? 6.6 : 4.75; ic.scale.setScalar(1.7); ic.position.set(0, iy, .7); ic.renderOrder = 9; ic.visible = false; G.add(P.veil, P.spill, ic); if (L.gate) G.add(bossGate(L.biome)); g.add(G); S.doors[k] = { G, P, ic, iy, type: null, near: false }; });
+  S.setDoors = (types, vote) => { S.doors.forEach((D, k) => { const t = types?.[types.length === 1 && S.doors.length > 1 ? (k ? 9 : 0) : k]; if (D.type !== t) { D.type = t; D.ic.visible = !!t && !L.gate; if (t) { const c = doorColor(t, L.biome); D.ic.material.map = iconTex(t); D.ic.material.needsUpdate = true; D.P.color(c); } } D.near = vote === k; D.ic.scale.setScalar(1.7 * (D.near ? 1.2 : 1)); }); };
+  anim.push(t => { S.doors.forEach((D, k) => { D.P.tick(t, D.type ? 1 : 0, D.near); D.ic.position.y = D.iy + Math.sin(t * 2 + k) * .1; }); if (L.gate) gateLight(t, !!S.doors[0]?.type); });
   /* 방 종류별 중앙 장식 */
   if (L.type === 'spring') { const p = propMesh('barrel_large'); const base = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2, .7, 14), new THREE.MeshLambertMaterial({ color: 0x7b7f8e, flatShading: true })); base.position.y = .35; base.castShadow = base.receiveShadow = true; const wat = new THREE.Mesh(new THREE.CircleGeometry(1.45, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: new THREE.Color(.12, .75, .55) })); wat.position.y = .72; g.add(base, wat); const q = glow(0x7af0b8, 5.5, .22); q.position.y = 1.2; g.add(q); const l = torchLights[torchLights.length - 1]; l.position.set(0, 2, 0); l.color.set(0x7af0b8); l.userData.b = 20; S.water = wat; }
   if (L.type === 'shop') { const n = ['table_medium_tablecloth_decorated_B', 'chest_gold', 'coin_stack_large', 'trunk_large_A', 'keg']; [[0, -.4, 0], [2.2, -1.2, -.4], [1.7, .3, 0], [-2.1, -1.2, .3], [-3.4, -1.6, 0]].forEach((p, i) => { const m = propMesh(n[i]); m.position.set(p[0], 0, p[1]); m.rotation.y = p[2]; g.add(m); }); torch(0, 2.4, -.2); }
@@ -78,8 +78,6 @@ export function buildStage(L, torchLights) {
   for (const [l, geo, mat] of [[AO, AOG, amat ||= new THREE.MeshBasicMaterial({ map: aoTexture(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 })], [BL, bgeo, blobMat()]]) if (l.length) { const m = new THREE.InstancedMesh(geo, mat, l.length); l.forEach((q, i) => m.setMatrixAt(i, q)); m.frustumCulled = false; m.renderOrder = 1; g.add(m); }
   F.build(g); I.build(g); return S;
 }
-function sealMat() { return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 }, uO: { value: 0 }, uC: { value: new THREE.Color(1, .6, .2) } }, vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: 'varying vec2 v; uniform float uT,uO; uniform vec3 uC; void main(){ vec2 p=v*2.-1.; float s=sin(p.y*7.-uT*2.4+sin(p.x*4.+uT))*.5+.5; float e=smoothstep(1.,.2,length(p*vec2(1.,.92))); gl_FragColor=vec4(uC*(.35+s*1.5),e*uO*(.4+.5*s)); }' }); }
 const bgeo = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2); const AOG = new THREE.PlaneGeometry(1, 1); let bmat, amat;
 const blobMat = () => bmat ||= new THREE.MeshBasicMaterial({ map: glowTexture(), color: 0x000000, transparent: true, opacity: .62, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3 });
 export function blob(r) { const m = new THREE.Mesh(bgeo, blobMat()); m.scale.set(r, 1, r); m.renderOrder = 1; return m; }

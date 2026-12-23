@@ -1,7 +1,7 @@
 // 게임 규칙 본체. 화면·네트워크와 무관한 순수 계산이라 node 로도 돌릴 수 있다. 방장만 실행한다.
-import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE, PACE } from './data.js';
+import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE, PACE, UPDMG } from './data.js';
 import { SKILLS, SKILL_MAX, skillsOf, lvMul } from './skills.js';
-import { makeLevel, collide, flowField, rng, seat, atDoor, DWELL } from './level.js';
+import { beforeBoss, makeLevel, collide, flowField, rng, seat, atDoor, DWELL } from './level.js';
 
 export const hyp = Math.hypot;
 export const angd = (a, b) => { let d = (a - b) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
@@ -52,7 +52,7 @@ export class World {
   nextRoom(type) {
     this.room++; this.type = type; this.enemies = []; this.projs = []; this.q = []; this.zones = []; this.pend = []; this.broken = new Set(); this.doorT = 0; this.vote = -1; this.boss = null; this.ff = [];
     this.rs = (this.seed + this.room * 977) >>> 0;
-    this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size); this.wave = 0; this.waves = []; this.doors = null;
+    this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size, beforeBoss(this.room)); this.wave = 0; this.waves = []; this.doors = null;
     this.players.forEach((p, i) => {
       Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.want = []; p.shop = null; p.healed = false; p.spin = p.storm = 0; p.nohit = true; p.qt = [0, 0];
       if (p.st.shield) p.sh = Math.max(p.sh, p.st.shield);
@@ -137,13 +137,15 @@ export class World {
   nextOffer(p) { p.offer = null; while (!p.offer && p.want.length) { p.okind = p.want.shift(); p.offer = this.rollKind(p); } }
   rollKind(p) { const k = p.okind; if (k === 'boon') return this.rollOffer(p, 3, this.luck); if (k[0] === 'l') return this.pickN(skillsOf(p.hero, +k[1]), 3).map(id => ({ id, l: 1, r: 0 })); return this.rollSkill(p) || this.rollOffer(p, 3, 1); }
   pickN(a, n) { a = [...a]; const o = []; while (o.length < n && a.length) o.push(a.splice((this.R() * a.length) | 0, 1)[0]); return o; }
-  // 가진 기술의 강화 한 장은 꼭 넣고, 나머지는 강화와 교체를 섞는다. 바꾼 기술은 그 칸의 단계를 물려받는다
+  // 가진 기술의 강화 한 장과 전용 축복 한 장은 꼭 넣고, 나머지는 강화와 교체를 섞는다. 바꾼 기술은 그 칸의 단계를 물려받는다
   rollSkill(p) {
     const up = [], sw = []; p.sk.forEach((id, n) => { if (!id) return; if (p.sl[n] < SKILL_MAX) up.push({ id, l: p.sl[n] + 1, r: p.sl[n] }); for (const q of skillsOf(p.hero, n)) if (q !== id) sw.push({ id: q, l: p.sl[n], r: p.sl[n] - 1 }); });
-    if (!up.length) return null; const a = this.pickN(up, 1); return [...a, ...this.pickN([...up.filter(o => o !== a[0]), ...this.pickN(sw, 4)], 2)];
+    const u = this.upCard(p); if (!up.length && !u) return null; const a = up.length ? this.pickN(up, 1) : [u], c = u && a[0] !== u ? [u] : []; return [...a, ...this.pickN([...up.filter(o => o !== a[0]), ...this.pickN(sw, 4)], 2 - c.length), ...c];
   }
+  upCard(p) { const c = [0, 1, 2].filter(n => p.sk[n] && (p.boons['s' + n] || 0) < boonMax('s' + n)); return c.length ? { id: 's' + c[(this.R() * c.length) | 0], l: 1, r: 1 } : null; }
   rollOffer(p, n, luck, shop) {
-    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co) && (b.sk == null || (b.sk < 0 ? p.sk.some(Boolean) : p.sk[b.sk])); }), out = [];
+    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return !b.up && (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co) && (b.sk == null || (b.sk < 0 ? p.sk.some(Boolean) : p.sk[b.sk])); }), out = [];
+    const u = this.upCard(p); if (u && this.R() < (shop ? .7 : .5)) { if (shop) { u.r = 1; u.c = shopPrice(1, this.room, this.co, p.meta); } out.push(u); } // 가진 기술의 전용 축복이 절반쯤 섞여 나온다
     while (out.length < n && pool.length) {
       const id = pool.splice((this.R() * pool.length) | 0, 1)[0], b = BOONS[id]; if (b.hero == null && b.el === 'void' && this.R() < .4 && pool.length > 4) continue;
       const u = this.R(), r = luck >= 1 ? (u < .28 ? 2 : 1) : u < .05 + luck * .4 ? 2 : u < .3 + luck ? 1 : 0;
@@ -285,7 +287,7 @@ export class World {
       const n = A.k - 1, S = SKILLS[p.sk[n]]; if (!S) return; const ult = n === 2, l = p.sl[n];
       if (ult) { if (p.ult < .999) return; p.ult = 0; this.ev('n', 'ult', i); if (s.echo) for (const q of this.players) if (q !== p) q.ult = Math.min(1, q.ult + s.echo); }
       if (S.inv) p.inv = Math.max(p.inv, S.inv);
-      S.run(n === 1 ? this.marking() : this, p, i, A, { P, m: S.mul * lvMul(l) * (n === 0 ? 1 + .35 * s.h1 : n === 1 ? 1 + .25 * s.h2 : 1), g: n === 0 ? 1 + .12 * s.h1 : 1, u: 1 + .2 * (l - 1), o: { ult: 1, np: 1 } });
+      S.run(n === 1 ? this.marking() : this, p, i, A, { P, m: S.mul * lvMul(l) * (1 + UPDMG * s.up[n]) * (n === 0 ? 1 + .35 * s.h1 : n === 1 ? 1 + .25 * s.h2 : 1), g: n === 0 ? 1 + .12 * s.h1 : 1, u: 1 + .2 * (l - 1), v: s.up[n], o: { ult: 1, np: 1 } });
     } else if (A.k === 4) { p.inv = Math.max(p.inv, DASH.inv); p.edge = LINK.edgeT; p.dz = .36; if (s.fdash) { this.ev('x', 'boom', r2(A.x), r2(A.z), 2.8); this.area({ t: 'circle', x: A.x, z: A.z, r: 2.8 }, P() * s.fdash, i, { kb: 6, np: 1 }); } }
   }
   // Q 기술이 쓰는 규칙. 맞은 적에게 약점을 새긴다

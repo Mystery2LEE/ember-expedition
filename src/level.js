@@ -1,6 +1,6 @@
 // 시드로 방을 만든다. 방장과 손님이 같은 시드로 같은 방을 얻는다.
 export function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-import { BIOMES } from './data.js';
+import { BIOMES, ROOMS_PER_BIOME } from './data.js';
 export const TILE = 4;
 
 const BREAK = { // 부술 수 있는 물건
@@ -11,7 +11,7 @@ const SOLID = { 0: ['pillar', 'pillar_decorated', 'coffin'], 1: ['pillar', 'pill
 export const RAD = { pillar: .95, pillar_decorated: .95, coffin: 1.2, coffin_decorated: 1.2, box_stacked: 1.7, grave_A: .95, grave_B: .95, shrine_candles: .7, barrel_large: .9, barrel_large_decorated: .9, barrel_small: .55, box_small: .55, box_large: .95, trunk_medium_B: .5, crates_stacked: 1.1, keg: .95, box_small_decorated: .6, barrel_small_stack: .8, pumpkin_orange: .5, pumpkin_orange_jackolantern: .75, pumpkin_yellow_jackolantern: .75, skull_candle: .5, pumpkin_orange_small: .35 };
 
 // n: 함께하는 인원. 셋부터 방이 넓어진다. 방장과 손님이 같은 값을 써야 같은 방이 된다
-export function makeLevel(seed, biome, type, n = 1) {
+export function makeLevel(seed, biome, type, n = 1, one = false) { // one: 보스 바로 앞 방. 문이 하나뿐이다
   const R = rng(seed * 7919 + biome * 131 + 17), pick = a => a[(R() * a.length) | 0];
   const boss = type === 'boss', calm = type === 'shop' || type === 'spring';
   const g = Math.max(0, Math.min(4, n) - 1), bs = BIOMES[biome].base; // 두 명 +1칸, 세 명 +3칸, 네 명 +4칸
@@ -30,7 +30,7 @@ export function makeLevel(seed, biome, type, n = 1) {
   const mid = (W - 1) / 2;
   L.spawn = { x: ox + mid * TILE, z: oz + (H - 1) * TILE };
   // 북쪽 문 두 개 자리
-  const dw = W % 2 ? W > 8 ? 2 : 1 : 1.5, dcols = boss ? [mid] : [mid - dw, mid + dw]; // 두 문은 적어도 8칸 넘게 떨어진다
+  const dw = W % 2 ? W > 8 ? 2 : 1 : 1.5, dcols = boss || one ? [mid] : [mid - dw, mid + dw]; // 두 문은 적어도 8칸 넘게 떨어진다
   const north = i => { for (let j = 0; j < H; j++) if (cell[j][i]) return j; return 0; };
   for (const c of dcols) { const i = Math.round(c); L.doors.push({ x: ox + i * TILE, z: oz + north(i) * TILE - TILE / 2, i }); }
   const near = (x, z, d) => L.solids.some(s => Math.hypot(s.x - x, s.z - z) < d + s.r) || L.breaks.some(s => Math.hypot(s.x - x, s.z - z) < d + s.r)
@@ -51,7 +51,8 @@ export function makeLevel(seed, biome, type, n = 1) {
   // 충돌 없는 장식
   const deco = bs === 2 ? ['bone_A', 'bone_B', 'bone_C', 'path_A', 'path_B', 'path_C', 'path_D', 'candle_melted', 'gravemarker_A', 'bone_A'] : bs === 1 ? ['bottle_A_brown', 'bottle_C_green', 'coin_stack_small', 'candle_triple', 'bone_B', 'stool'] : ['bone_A', 'bone_B', 'bone_C', 'candle_lit', 'candle_triple', 'bone_A', 'ribcage'];
   for (let k = 0, t = 0; k < 14 * big && t < 200; t++) { const [x, z] = rnd(); if (!inside(x, z, .7) || near(x, z, .3)) continue; L.decor.push({ n: pick(deco), x, z, a: R() * 6.28 }); k++; }
-  L.key = seed + ':' + biome + ':' + type + ':' + n;
+  L.key = seed + ':' + biome + ':' + type + ':' + n + (one ? ':1' : '');
+  L.gate = one;
   return L;
 }
 
@@ -105,3 +106,4 @@ function makeGrid(L) {
     free[j * w + i] = v; }
   return { x, z, w, h, free };
 }
+export const beforeBoss = room => room % ROOMS_PER_BIOME === ROOMS_PER_BIOME - 2;

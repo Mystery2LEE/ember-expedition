@@ -1,4 +1,5 @@
 // 게임 수치와 문구. 밸런스는 거의 이 파일만 고치면 된다.
+import { SKILLS } from './skills.js';
 export const TAU = Math.PI * 2;
 export const DEG = Math.PI / 180;
 export const SPEED = 8.8;
@@ -100,6 +101,8 @@ export const BOONS = {
   h1: { n: '벼린 기술', el: 'hero', sk: 0, d: l => `우클릭 기술 피해 +${35 * l}%, 범위 +${12 * l}%`, f: (s, l) => { s.h1 = l; } },
   h2: { n: '몸에 밴 기술', el: 'hero', sk: 1, d: l => `Q 기술 피해 +${25 * l}%, 재사용 대기 -${Math.round((1 - .88 ** l) * 100)}%`, f: (s, l) => { s.h2 = l; } },
   h3: { hero: 1, el: 'hero', max: 3 },
+  // 기술 전용 축복. 칸에 붙어 있어서 기술을 바꾸면 새 기술의 전용 축복으로 바뀐다. 글과 효과는 skills.js 의 up
+  s0: { up: 1, el: 'skill', sk: 0, max: 3, f: (s, l) => { s.up[0] = l; } }, s1: { up: 1, el: 'skill', sk: 1, max: 3, f: (s, l) => { s.up[1] = l; } }, s2: { up: 1, el: 'skill', sk: 2, max: 3, f: (s, l) => { s.up[2] = l; } },
 };
 // 상점. 한 번 들를 때 축복 한두 개를 고민해서 사게 하는 값. up: 같은 상점에서 하나 살 때마다 오르는 비율
 export const SHOP = { base: [95, 165, 250], room: .1, co: 1.2, up: 1.25, potion: 60 };
@@ -117,12 +120,14 @@ export const PCOL = ['#fff2d8', '#7af0b8', '#6fb8ff', '#c9a0ff']; // 자리별 �
 export const MINE = 0xffd23d, FOEC = 0xff2038; // 내 고리는 늘 금색, 적과 적의 공격은 늘 붉은색
 export const EL = {
   steel: { n: '강철', c: '#d7dee8' }, heart: { n: '심장', c: '#ff7d86' }, fire: { n: '불꽃', c: '#ff9440' }, ice: { n: '서리', c: '#7fd6ff' },
-  volt: { n: '번개', c: '#ffe066' }, void: { n: '공허', c: '#c48bff' }, pact: { n: '서약', c: '#7af0b8' }, hero: { n: '고유', c: '#ffcf8a' },
+  volt: { n: '번개', c: '#ffe066' }, void: { n: '공허', c: '#c48bff' }, pact: { n: '서약', c: '#7af0b8' }, hero: { n: '고유', c: '#ffcf8a' }, skill: { n: '기술 전용', c: '#ff9de0' },
 };
 export const RARITY = [{ n: '일반', c: '#cfc8bd', l: 1 }, { n: '희귀', c: '#5fb8ff', l: 2 }, { n: '전설', c: '#ffb43d', l: 3 }];
+export const UPDMG = .1; // 전용 축복 한 단계마다 그 기술의 피해도 조금 오른다
 export const boonMax = id => BOONS[id].max || 5;
-export function boonText(id, lvl, hero) {
+export function boonText(id, lvl, hero, sk = []) {
   const b = BOONS[id];
+  if (b.up) { const K = SKILLS[sk[b.sk]]; return K ? { n: K.up[0], d: `${K.up[1](lvl)}. 이 기술의 피해 +${UPDMG * 100 * lvl}%`, of: K.n } : { n: '잠든 축복', d: '기술을 얻으면 깨어납니다' }; }
   if (b.hero != null) { const h = HEROES[hero].h; return { n: h[0], d: h[1] + (lvl > 1 ? ` (${lvl}중첩)` : '') }; }
   return { n: b.n, d: b.d(lvl) };
 }
@@ -143,7 +148,7 @@ export const emberGain = (n, meta = {}) => Math.round(n * (1 + mv(meta, 'em')));
 export function computeStats(hero, boons = {}, meta = {}) {
   const H = HEROES[hero];
   const s = { dmg: 1, as: 1, crit: .1, critd: 1.6, hp: 0, hpm: 1, dr: 1, ls: 0, shield: 0, regen: 0, thorn: 0, burn: 0, boom: 0, fdash: 0, chill: 0, shatter: 0, chain: 0,
-    cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0 };
+    cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0, up: [0, 0, 0] };
   if (hero === 'rogue') { s.crit = .18; s.dash = 1; }
   for (const id in boons) { const b = BOONS[id], l = boons[id]; if (!b || !l) continue; if (b.hero != null) s[id] = l; else b.f(s, l); }
   s.hp += mv(meta, 'hp'); s.dmg += mv(meta, 'at'); s.crit += mv(meta, 'cr'); s.as += mv(meta, 'as'); s.critd += mv(meta, 'cx'); s.cdr *= 1 - mv(meta, 'cd'); s.ult += mv(meta, 'ul'); s.dr *= 1 - mv(meta, 'df'); s.regen += mv(meta, 'hl'); s.ms += mv(meta, 'ms'); s.dash += mv(meta, 'ds');

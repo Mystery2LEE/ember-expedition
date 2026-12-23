@@ -6,7 +6,7 @@ const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43
 const K = (v, a = 0, b = 1) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 
 /* ───────── 조각 빚기 ───────── */
-class Clay {
+export class Clay {
   constructor() { this.g = []; }
   // rough: 표면을 우툴두툴하게, glow: 스스로 빛나는 정도
   put(geo, c, [x = 0, y = 0, z = 0] = [], [rx = 0, ry = 0, rz = 0] = [], s = 1, { rough = 0, glow = 0, vary = .1 } = {}) {
