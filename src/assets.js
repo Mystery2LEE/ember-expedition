@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../lib/jsm/utils/BufferGeometryUtils.js';
 import { BOSS } from './bosses.js';
+import { MO, Strike, relax } from './motion.js';
 import { clone as skClone } from '../lib/jsm/utils/SkeletonUtils.js';
 
 const FILES = ['knight', 'barbarian', 'mage', 'rogue', 'sk_minion', 'sk_warrior', 'sk_rogue', 'sk_mage', 'anims_hero', 'anims_skel', 'props_dungeon', 'props_grave', 'props_weapon'];
@@ -103,10 +104,15 @@ export class Actor {
   }
   both(n, o) { this.layer('up', n, o); this.layer('lo', n, o); }
   // 한 번 재생. dur 초에 맞춰 속도를 조절한다. lo 가 거짓이면 다리는 계속 달린다
-  once(name, dur, lo = true, fade = .06) { const c = this.clips[name]; if (!c) return; const o = { ts: c.dur / dur, loop: false, fade, restart: true }; this.layer('up', name, o); if (lo) this.layer('lo', name, o); this.busy = dur; this.busyLo = lo; }
+  once(name, dur, lo = true, fade = .06) { const c = this.clips[name]; if (!c) return; this.halt(); const o = { ts: c.dur / dur, loop: false, fade, restart: true }; this.layer('up', name, o); if (lo) this.layer('lo', name, o); this.busy = dur; this.busyLo = lo; }
+  // 타격 순간(hit 초)에 맞춘 공격 동작. trace 는 휘두르는 동안 무기 위치를 받아 가는 함수
+  strike(mo, hit, dur, lo = true, pw = 1, trace = null) { const M = MO[mo], o = { ts: 0, loop: false, fade: .05, restart: true }; if (!this.clips[M.c]) return; this.layer('up', M.c, o); if (lo) this.layer('lo', M.c, o); this.st = new Strike(M, hit, dur, lo, pw); this.trace = trace; this.busy = this.st.D; this.busyLo = lo; }
+  halt() { if (this.st) { this.st = null; relax(this); } }
   setFlash(r, g, b, t = .1, k = .85) { this.flashK = k; this.u.uFlash.value.set(r, g, b, k); this.flash = this.flashT = t; }
-  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } this.mixer.update(dt); }
-  reset() { this.mixer.stopAllAction(); this.cur = { up: null, lo: null }; this.busy = 0; this.u.uDis.value = 0; this.u.uFlash.value.w = 0; this.u.uHeat.value = 0; this.u.uTint.value.set(1, 1, 1); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.visible = true; this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.ex.forEach(m => m.visible = true); }
+  update(dt) { this.busy = Math.max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = Math.max(0, this.flash / this.flashT) * this.flashK; } const S = this.st; if (!S) { this.mixer.update(dt); return; }
+    const n = S.live || S.t < S.T0 && S.t + dt > S.T0 ? 4 : 1, k = this.cur.up?.getClip().name === S.M.c + '|u'; if (!k) { this.halt(); this.mixer.update(dt); return; }
+    for (let i = 0; i < n; i++) { S.t += dt / n; const c = S.clip(); this.cur.up.time = c; if (S.lo && this.cur.lo) this.cur.lo.time = c; this.mixer.update(dt / n); S.pose(this); if (S.live && this.trace) { this.root.updateMatrixWorld(true); this.trace((n - 1 - i) * dt / n); } } if (S.t >= S.D) this.halt(); }
+  reset() { this.mixer.stopAllAction(); this.halt(); this.trace = null; this.cur = { up: null, lo: null }; this.busy = 0; this.u.uDis.value = 0; this.u.uFlash.value.w = 0; this.u.uHeat.value = 0; this.u.uTint.value.set(1, 1, 1); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.visible = true; this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.ex.forEach(m => m.visible = true); }
 }
 const pool = {};
 export function getActor(id) { const B = A.chars[id].boss, a = pool[id]?.pop() || (B ? new B(id, charMat(null, { vertexColors: true, flatShading: true, side: THREE.DoubleSide })) : new Actor(id)); a.reset(); return a; }

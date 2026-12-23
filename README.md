@@ -4,7 +4,7 @@
 
 ## 내려받기
 
-**[Windows용 zip 받기 (0.7.1, 24MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
+**[Windows용 zip 받기 (0.8.0, 25MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
 
 압축을 모두 풀고 폴더 안의 exe를 두 번 클릭합니다. 파란 경고창이 뜨면 "추가 정보 → 실행"을 누릅니다. 파일은 `download` 브랜치에 있습니다.
 
@@ -27,6 +27,8 @@
 - `src/data.js` 영웅, 적, 축복, 난이도 수치. 밸런스는 여기서 고칩니다.
 - `src/skills.js` 기술 44개. 한 줄에 하나씩이고, 여기에 더하면 고르는 창과 야영지 목록에도 나옵니다.
 - `src/sim.js` 전투 규칙. 방장 브라우저에서만 돌아갑니다.
+- `src/motion.js` 영웅의 공격 동작. 휘두르는 순간과 효과의 순간을 맞춥니다
+- `src/story.js` 이야기. 대사, 기록, 결말의 글이 모두 여기 있습니다
 - `src/bosses.js` 보스 다섯의 몸과 움직임. 조각을 코드로 빚습니다
 - `src/level.js` 방 생성, 충돌, 길찾기
 - `src/view.js` `stage.js` `fx.js` `assets.js` 화면

@@ -1,7 +1,7 @@
 {
  "name": "ember-expedition",
  "productName": "EmberExpedition",
- "version": "0.7.1",
+ "version": "0.8.0",
  "description": "최대 4인 협동 핵 앤 슬래시 로그라이크",
  "author": "Ember Expedition",
  "main": "main.js",
