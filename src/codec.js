@@ -22,7 +22,7 @@ export class EventRing { // 놓친 메시지가 있어도 다시 보내 채운�
 }
 // room 연결은 한 번에 4KB 까지다. extra: 이 묶음 말고 함께 보내는 글자 수
 export function encWorld(w, ring, dt, extra = 0) {
-  const o = { r: w.room, ty: w.type, rs: w.rs, b: w.biome, ph: w.phase, tm: r3(w.time), e: encEnemies(w.enemies), dr: w.doors, v: [w.vote, r1(w.doorT)], wv: [w.wave, w.waves.length], sid: w.seed, sz: w.size, ht: w.heat,
+  const o = { r: w.room, ty: w.type, rs: w.rs, b: w.biome, ph: w.phase, tm: r3(w.time), e: encEnemies(w.enemies), dr: w.doors, v: [w.vote, r1(w.doorT), w.players.map(p => p.go)], wv: [w.wave, w.waves.length], sid: w.seed, sz: w.size, ht: w.heat,
     p: w.players.map(p => [Math.ceil(p.hp), p.st.maxhp, Math.round(p.sh), p.down ? 1 : 0, r3(p.rev), r3(p.ult), p.gold, p.kills, boonsStr(p.boons), off(p.offer), off(p.shop), p.rr, r1(p.rage), r1(p.spin), r1(p.storm), Math.round(p.dealt), p.downs, p.gone ? 1 : 0, r1(p.grace), p.healed ? 1 : 0, p.sk.map((s, n) => s ? s + p.sl[n] : '000').join(''), p.okind]) };
   o.em = w.embers(); o.du = w.stats.duo; const left = 3700 - extra - JSON.stringify(o).length; o.E = ring.take(dt, Math.max(260, Math.min(2100, left))); return o;
 }

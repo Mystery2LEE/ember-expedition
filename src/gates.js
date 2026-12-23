@@ -5,14 +5,17 @@ const { sin, cos, PI, max } = Math;
 
 // 문틀 안쪽 모양. x: 반 너비, y: 높이. 모서리는 둥글다
 const archGeo = (x, y) => { const s = new THREE.Shape(), k = y - x; s.moveTo(-x, 0); s.lineTo(-x, k); s.absarc(0, k, x, PI, 0, true); s.lineTo(x, 0); s.closePath(); return new THREE.ShapeGeometry(s, 14); };
-const GEOS = {};
-// 문짝보다 앞에 놓고, 뒤를 가리는 보통 섞기로 그린다. 더하기로 그리면 문짝 무늬가 비치고 번쩍인다
+const GEOS = {}; let split;
+// 벽과 나무 문짝이 한 모양으로 붙어 있는 모델을 둘로 나눈다. 문이 열리면 문짝을 치운다. 문짝 조각은 가운데(|x| <= 1.01)에만 있다
+export function doorParts(geo) { if (split) return split; const P = geo.attributes.position, I = geo.index, par = Array.from({ length: P.count }, (_, i) => i), f = i => { while (par[i] !== i) i = par[i] = par[par[i]]; return i; }, seen = new Map(); for (let i = 0; i < P.count; i++) { const k = P.getX(i).toFixed(3) + P.getY(i).toFixed(3) + P.getZ(i).toFixed(3); if (seen.has(k)) par[f(i)] = f(seen.get(k)); else seen.set(k, i); }
+  for (let i = 0; i < I.count; i += 3) { par[f(I.getX(i))] = f(I.getX(i + 1)); par[f(I.getX(i + 1))] = f(I.getX(i + 2)); } const far = new Map(); for (let i = 0; i < P.count; i++) { const r = f(i); far.set(r, max(far.get(r) || 0, Math.abs(P.getX(i)))); } const L = [[], []]; for (let i = 0; i < I.count; i += 3) L[far.get(f(I.getX(i))) <= 1.01 ? 1 : 0].push(I.getX(i), I.getX(i + 1), I.getX(i + 2)); return split = L.map(ix => { const g = geo.clone(); g.setIndex(ix); return g; }); }
+// 뒤를 가리는 보통 섞기로 그린다. 더하기로 그리면 뒤가 비치고 번쩍인다
 const veilMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uO: { value: 0 }, uS: { value: new THREE.Vector2(1, 2.7) }, uC: { value: new THREE.Color(1, .6, .2) } },
   vertexShader: 'varying vec2 v; void main(){v=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   fragmentShader: `varying vec2 v; uniform float uT,uO; uniform vec2 uS; uniform vec3 uC;
 void main(){ float k=uS.y-uS.x; float d=v.y>k?uS.x-length(vec2(v.x,v.y-k)):uS.x-abs(v.x);
  float w=sin(v.y*2.6-uT*1.5+sin(v.x*2.2+uT*.8)*1.1)*.5+.5; float rim=1.-smoothstep(0.,.42,d); float up=1.-smoothstep(0.,uS.y,v.y)*.55;
- vec3 c=mix(uC*.13,uC*.62,w*.55*up+.12)+uC*rim*.6; gl_FragColor=vec4(c,uO*smoothstep(0.,.05,d)*.96); }` });
+ vec3 c=mix(uC*.13,uC*.62,w*.55*up+.12)+uC*rim*.6; gl_FragColor=vec4(c,uO*smoothstep(0.,.03,d)); }` });
 // 문 앞 바닥으로 번지는 빛. 문에서 멀어질수록 옅고 넓다
 const spillMat = () => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, blending: THREE.AdditiveBlending, uniforms: { uO: { value: 0 }, uC: { value: new THREE.Color() } },
   vertexShader: 'varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -21,9 +24,9 @@ const FLOOR = new THREE.PlaneGeometry(6, 4.2).rotateX(-PI / 2); FLOOR.userData.k
 
 // 문 하나의 빛. set(색, 밝기) 로 켜고 tick 으로 흐른다
 export class Portal {
-  constructor(grave) { const x = grave ? 1.36 : 1.02, y = grave ? 3.5 : 2.72, k = grave ? 'g' : 'w'; this.veil = new THREE.Mesh(GEOS[k] ||= archGeo(x, y), veilMat()); this.veil.material.uniforms.uS.value.set(x, y); this.veil.position.set(0, .06, grave ? .12 : .36); this.veil.renderOrder = 3; this.spill = new THREE.Mesh(FLOOR, spillMat()); this.spill.position.set(0, .125, 2.62); this.spill.renderOrder = 2; }
+  constructor(grave) { const x = grave ? 1.62 : 1.1, y = grave ? 3.86 : 2.86, /* 문틀보다 조금 크게 만들어 가장자리를 벽 속에 묻는다. 그래야 틈이 없다 */ k = grave ? 'g' : 'w'; this.veil = new THREE.Mesh(GEOS[k] ||= archGeo(x, y), veilMat()); this.veil.material.uniforms.uS.value.set(x, y); this.veil.position.set(0, .06, grave ? .16 : .19); this.veil.renderOrder = 3; this.spill = new THREE.Mesh(FLOOR, spillMat()); this.spill.position.set(0, .125, 2.62); this.spill.renderOrder = 2; }
   color(c) { this.veil.material.uniforms.uC.value.set(c); this.spill.material.uniforms.uC.value.set(c); }
-  tick(t, open, near) { const v = this.veil.material.uniforms, s = this.spill.material.uniforms; v.uT.value = t; v.uO.value += (open - v.uO.value) * .08; s.uO.value += (open * (near ? .62 : .34) - s.uO.value) * .08; this.veil.visible = this.spill.visible = v.uO.value > .01; }
+  tick(t, open, near) { const v = this.veil.material.uniforms, s = this.spill.material.uniforms; v.uT.value = t; v.uO.value += (open - v.uO.value) * .08; s.uO.value += (open * (near ? .62 : .34) - s.uO.value) * .08; this.veil.visible = this.spill.visible = v.uO.value > .01; if (this.leaf) this.leaf.visible = !open; if (open && v.uO.value < .5) v.uO.value = .5; }
   dispose() { this.veil.material.dispose(); this.spill.material.dispose(); }
 }
 

@@ -48,8 +48,8 @@ export function makeLevel(seed, biome, type, n = 1, one = false) { // one: 보�
     if (!inside(x, z, r + .35) || inside(x, z, r + 2.3) || near(x, z, r + .15)) continue;
     L.breaks.push({ n: nm, x, z, r, a: R() * 6.28 }); k++;
   }
-  // 충돌 없는 장식
-  const deco = bs === 2 ? ['bone_A', 'bone_B', 'bone_C', 'path_A', 'path_B', 'path_C', 'path_D', 'candle_melted', 'gravemarker_A', 'bone_A'] : bs === 1 ? ['bottle_A_brown', 'bottle_C_green', 'coin_stack_small', 'candle_triple', 'bone_B', 'stool'] : ['bone_A', 'bone_B', 'bone_C', 'candle_lit', 'candle_triple', 'bone_A', 'ribcage'];
+  // 충돌 없는 장식. 금화나 물약처럼 주울 수 있어 보이는 것은 놓지 않는다
+  const deco = bs === 2 ? ['bone_A', 'bone_B', 'bone_C', 'path_A', 'path_B', 'path_C', 'path_D', 'candle_melted', 'gravemarker_A', 'bone_A'] : bs === 1 ? ['bone_A', 'bone_B', 'bone_C', 'candle_triple', 'bone_B', 'stool'] : ['bone_A', 'bone_B', 'bone_C', 'candle_lit', 'candle_triple', 'bone_A', 'ribcage'];
   for (let k = 0, t = 0; k < 14 * big && t < 200; t++) { const [x, z] = rnd(); if (!inside(x, z, .7) || near(x, z, .3)) continue; L.decor.push({ n: pick(deco), x, z, a: R() * 6.28 }); k++; }
   L.key = seed + ':' + biome + ':' + type + ':' + n + (one ? ':1' : '');
   L.gate = one;
@@ -58,7 +58,7 @@ export function makeLevel(seed, biome, type, n = 1, one = false) { // one: 보�
 
 // 문 앞에 섰는가. 문 하나의 폭 안에 들어와야 한다
 export const atDoor = (D, p) => Math.abs(p.x - D.x) < 1.4 && p.z - D.z < 2.1;
-export const DWELL = .75; // 모두 문 앞에 선 뒤 넘어가기까지(초)
+export const DWELL = .35; // 모두 문을 고른 뒤 넘어가기까지(초)
 // 들어설 때 서는 자리
 export const seat = (L, i, n) => n < 2 ? { x: L.spawn.x, z: L.spawn.z + .6 } : { x: L.spawn.x + (i % 2 ? 1.3 : -1.3), z: L.spawn.z + (i > 1 ? -1.7 : .6) };
 

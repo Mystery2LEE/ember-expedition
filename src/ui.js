@@ -23,7 +23,7 @@ export const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill-
 const ui = () => $('#ui'); const BASIC = { knight: 'sword', barbarian: 'axe', mage: 'orb', rogue: 'twin' };
 // 치명타는 확률과 배수를 늘 함께 보여 준다
 const pct = v => Math.round(v * 100) + '%', statRows = s => [['공격력', Math.round(s.atk)], ['치명타 확률', pct(Math.min(1, s.crit))], ['치명타 피해', '×' + s.critd.toFixed(2)], ['공격 속도', pct(s.as)], ['받는 피해', pct(s.dr)], ...(s.ls ? [['피해 흡수', (s.ls * 100).toFixed(1) + '%']] : [])];
-export const KEYS = `<div class="keys"><b>WASD</b><span>이동 (화살표 키도 됩니다)</span><b>마우스 왼쪽</b><span>기본 공격. 누르고 있으면 계속 이어집니다</span><b>마우스 오른쪽</b><span>우클릭 기술</span><b>Q</b><span>Q 기술</span><b>R</b><span>궁극기. 적을 때리면 찹니다</span><b>Space</b><span>구르기. 잠깐 무적이고, 바로 이은 기본 공격은 피해 +50%</span><b>1 2 3</b><span>보상 고르기</span><b>E</b><span>상점 열고 닫기</span><b>Esc</b><span>메뉴</span></div>`;
+export const KEYS = `<div class="keys"><b>WASD</b><span>이동 (화살표 키도 됩니다)</span><b>F</b><span>문 들어가기, 상점 열기</span><b>마우스 왼쪽</b><span>기본 공격. 누르고 있으면 계속 이어집니다</span><b>마우스 오른쪽</b><span>우클릭 기술</span><b>Q</b><span>Q 기술</span><b>R</b><span>궁극기. 적을 때리면 찹니다</span><b>Space</b><span>구르기. 잠깐 무적이고, 바로 이은 기본 공격은 피해 +50%</span><b>1 2 3</b><span>보상 고르기</span><b>Esc</b><span>메뉴</span></div>`;
 
 // 치명타 축복은 지금 값과 고른 뒤의 값을 함께 적는다
 const now = (p, id, n) => { const a = computeStats(p.hero, p.boons), b = computeStats(p.hero, { ...p.boons, [id]: n }); return `<br><small>치명타 확률 ${pct(a.crit)}${id === 'cr' ? ' → ' + pct(b.crit) : ''} · 피해 ×${a.critd.toFixed(2)}${id === 'cd' ? ' → ×' + b.critd.toFixed(2) : ''}</small>`; };

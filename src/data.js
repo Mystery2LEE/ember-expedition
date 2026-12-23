@@ -180,10 +180,10 @@ export const AFFIX = [null, { n: '불타는', c: 0xff6a1f }, { n: '재빠른', c
 
 export const BIOMES = [
   { id: 'crypt', n: '잠든 납골당', boss: 'keeper', pool: ['minion', 'minion', 'warrior', 'archer'], fog: 0x0b0e18, sky: 0x7f9be0, ground: 0x4a3a35, sun: 0xd2dcff, sunI: 1.5, torch: 0xff9c45, base: 0, tone: 0xd0d6ff, mote: [.5, .7, 1.2] },
-  { id: 'keep', n: '버려진 지하 창고', boss: 'necro', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, base: 1, tone: 0xffdcc6, mote: [1.2, .8, .4] },
-  { id: 'grave', n: '망자의 묘원', boss: 'hunter', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'stalker'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, base: 2, tone: 0xd6e4ea, mote: [1.6, .6, .2] },
+  { id: 'keep', n: '버려진 지하 창고', boss: 'necro', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, base: 1, tone: 0xffdcc6, mote: [.6, .5, .4] },
+  { id: 'grave', n: '망자의 묘원', boss: 'hunter', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'stalker'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, base: 2, tone: 0xd6e4ea, mote: [.8, .42, .25] },
   { id: 'frost', n: '얼어붙은 성당', boss: 'jarl', pool: ['minion', 'warrior', 'archer', 'hexer', 'hexer', 'stalker', 'mage'], fog: 0x0a1826, sky: 0xa6d4ff, ground: 0x4a6078, sun: 0xe2f3ff, sunI: 1.6, torch: 0x7fd4ff, base: 0, tint: [.72, .92, 1.16], tone: 0xc4dcff, mote: [1.1, 1.4, 1.7], snow: 1 },
-  { id: 'forge', n: '꺼지지 않는 용광로', boss: 'king', pool: ['minion', 'warrior', 'archer', 'bomber', 'cinder', 'cinder', 'stalker', 'hexer'], fog: 0x190806, sky: 0xc09a8c, ground: 0x4a2c26, sun: 0xffdcc4, sunI: 1.35, torch: 0xff5a1e, base: 0, tint: [.62, .5, .5], tone: 0xffe4d6, mote: [2.4, .8, .2], heat: 1 },
+  { id: 'forge', n: '꺼지지 않는 용광로', boss: 'king', pool: ['minion', 'warrior', 'archer', 'bomber', 'cinder', 'cinder', 'stalker', 'hexer'], fog: 0x190806, sky: 0xc09a8c, ground: 0x4a2c26, sun: 0xffdcc4, sunI: 1.35, torch: 0xff5a1e, base: 0, tint: [.62, .5, .5], tone: 0xffe4d6, mote: [1.1, .38, .15], heat: 1 },
 ];
 export const ROOMS_PER_BIOME = 5; // 마지막 방이 보스
 export const TOTAL_ROOMS = BIOMES.length * ROOMS_PER_BIOME;

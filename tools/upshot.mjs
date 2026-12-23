@@ -18,6 +18,6 @@ try {
   // 문 하나: 양쪽 방 모양이 같고 함께 넘어간다
   await a.evaluate(() => { const w = __g.game.w; w.room = 12; w.nextRoom('boon'); w.waves = []; w.q = []; w.phase = 'doors'; w.openDoors(); }); await g.waitForFunction(() => __g.game.room === 13); await a.waitForTimeout(500);
   const D = await Promise.all([a, g].map(p => p.evaluate(() => __g.game.level.doors))); ok('문이 하나, 자리 같음', D[0].length === 1 && JSON.stringify(D[0]) === JSON.stringify(D[1]));
-  for (const p of [a, g]) await p.evaluate(() => { const d = __g.game.level.doors[0]; __g.game.ctl.x = d.x; __g.game.ctl.z = d.z + 1; }); await g.waitForTimeout(350); await shot(g, 'gate'); await g.waitForFunction(() => __g.game.type === 'boss', null, { timeout: 6000 }).then(() => ok('보스방으로', true), () => ok('보스방으로', false));
+  for (const p of [a, g]) await p.evaluate(() => { const d = __g.game.level.doors[0]; __g.game.ctl.x = d.x; __g.game.ctl.z = d.z + 1; }); await g.waitForTimeout(350); await shot(g, 'gate'); await a.waitForTimeout(1500); ok('서 있기만 하면 안 넘어감', await a.evaluate(() => __g.game.type !== 'boss')); await a.keyboard.press('f'); await g.waitForTimeout(900); ok('한 명만 고르면 기다림', await g.evaluate(() => __g.game.type !== 'boss' && __g.game.vote === 0 && __g.game.doorT > 0)); await shot(g, 'vote'); await g.keyboard.press('f'); await g.waitForFunction(() => __g.game.type === 'boss', null, { timeout: 6000 }).then(() => ok('보스방으로', true), () => ok('보스방으로', false));
 } catch (e) { console.log(String(e).slice(0, 600)); }
 console.log(a.errs.slice(0, 4), g.errs.slice(0, 4)); await b.close();

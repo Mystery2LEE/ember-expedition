@@ -50,7 +50,7 @@ export class World {
   after(t, fn, e) { this.q.push({ t: e ? t * this.hs : t, fn, e }); }
 
   nextRoom(type) {
-    this.room++; this.type = type; this.enemies = []; this.projs = []; this.q = []; this.zones = []; this.pend = []; this.broken = new Set(); this.doorT = 0; this.vote = -1; this.boss = null; this.ff = [];
+    this.room++; this.type = type; this.enemies = []; this.projs = []; this.q = []; this.zones = []; this.pend = []; this.broken = new Set(); this.doorT = 0; this.vote = -1; for (const p of this.players) p.go = -1; this.boss = null; this.ff = [];
     this.rs = (this.seed + this.room * 977) >>> 0;
     this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size, beforeBoss(this.room)); this.wave = 0; this.waves = []; this.doors = null;
     this.players.forEach((p, i) => {
@@ -168,11 +168,12 @@ export class World {
     this.ev('n', 'doors');
   }
   doorPos(i) { const L = this.level; return this.doors.length === 1 && L.doors.length > 1 ? L.doors[0] : L.doors[i]; }
+  goDoor(i, k) { const p = this.players[i]; if (this.phase === 'doors' && p && !p.down && !p.gone) { p.go = this.doors[k] ? k : -1; p.gt = 0; } } // 문 앞에서 F 를 눌러 고른다. 다시 누르면 취소
   stepDoors(dt) {
     const al = this.alive; if (!al.length) return;
     if (this.type === 'spring') for (const p of al) if (!p.healed && hyp(p.x, p.z) < 3) { p.healed = true; this.heal(p, p.st.maxhp * .45); this.ev('x', 'spring', 0, 0, 3); }
-    let v = -1, all = false;
-    this.doors.forEach((d, i) => { const D = this.doorPos(i), n = al.filter(p => atDoor(D, p)).length; if (n) { if (v < 0 || n === al.length) v = i; if (n === al.length) all = true; } });
+    for (const p of al) if (p.go >= 0) { if (atDoor(this.doorPos(p.go), p)) p.gt = 0; else if ((p.gt += dt) > .4) p.go = -1; } // 문에서 물러나면 취소. 손님의 위치는 조금 늦게 와서 잠깐 봐준다
+    let v = -1, m = 0; this.doors.forEach((d, i) => { const n = al.filter(p => p.go === i).length; if (n > m || (n && n === m && i === this.vote)) { v = i; m = n; } }); const all = m === al.length;
     if (v !== this.vote) { this.vote = v; this.doorT = 0; } if (v < 0) return;
     this.doorT += dt; if (all !== this.dall) { this.dall = all; if (all) this.doorT = 0; } if (this.doorT > (all ? DWELL : 8)) this.nextRoom(this.doors[v]);
   }

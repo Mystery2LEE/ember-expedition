@@ -2,7 +2,7 @@
 import {pair,lobby} from './pair.mjs';const {b,a,g,mk}=await pair();const ok=(n,v,...x)=>console.log(v?'통과':'실패',n,...x);
 await lobby(a,g);await g.evaluate(()=>__g.H.hero('rogue'));await a.waitForTimeout(300);await a.evaluate(()=>__g.H.start());await g.waitForFunction(()=>__g.game);await a.waitForTimeout(500);
 await a.evaluate(()=>{const w=__g.game.w;w.players.forEach(p=>{p.gold=400;p.hp=50});w.room=3;w.nextRoom('shop')});await g.waitForFunction(()=>__g.game.type==='shop');await a.waitForTimeout(400);
-for(const p of [a,g])await p.evaluate(()=>{__g.game.ctl.x=0;__g.game.ctl.z=2.2});await a.waitForTimeout(400);
+for(const p of [a,g])await p.evaluate(()=>{__g.game.ctl.x=0;__g.game.ctl.z=2.2});await a.waitForTimeout(400);console.log(await g.evaluate(()=>!__g.game.shopOpen&&__g.game.near?.[1]==='상점 열기')?'통과':'실패','곁에 서도 F 전에는 안 열림');await g.screenshot({path:'/tmp/shopnear.png'});for(const p of [a,g])await p.keyboard.press('f');await g.waitForTimeout(60);
 await g.keyboard.press('1');await g.waitForTimeout(100);const early=await g.evaluate(()=>__g.game.players[1].gold);await g.waitForTimeout(700);await g.screenshot({path:'/tmp/shop.png'});
 const s0=await g.evaluate(()=>__g.game.players[1].shop);const i=s0.findIndex((o,k)=>k<4&&o.c<=400);await g.click(`.card[data-i="${i}"]`);await g.waitForTimeout(400);const s1=await g.evaluate(()=>[__g.game.players[1].gold,__g.game.players[1].shop,__g.game.players[1].boons,__g.game.players[1].hp]);
 ok('손님 축복 구매',s1[0]===400-s0[i].c&&s1[1][i].sold,'가격',s0.map(o=>o.c),'→',s1[1].map(o=>o.c),'남은 금화',s1[0]);ok('창이 뜬 직후 누른 키는 무시',early===400);
