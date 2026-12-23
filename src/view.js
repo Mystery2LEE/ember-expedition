@@ -11,7 +11,7 @@ import { FLAIR } from './flair.js';
 import { EANIM, SHAPES, FOE, angd } from './sim.js';
 import { flags } from './codec.js';
 import { MO, BYCLIP, swingTime, Ribbon, BLADE } from './motion.js';
-import { play } from './audio.js';
+import { play, toned } from './audio.js';
 const { sin, cos, hypot, min, max, exp, PI } = Math; const TAU = PI * 2;
 const MODEL = { minion: 'sk_minion', warrior: 'sk_warrior', archer: 'sk_rogue', mage: 'sk_mage', bomber: 'sk_minion_bomb', stalker: 'sk_stalker', keeper: 'b_keeper', necro: 'b_necro', king: 'b_king', hexer: 'sk_mage', cinder: 'sk_minion', hunter: 'b_hunter', jarl: 'b_jarl' };
 // 그래픽 단계. 자동 모드는 느리면 아래로 내려간다. p 해상도 배율, ms 계단 제거, sh 그림자 크기, b 번짐
@@ -27,7 +27,6 @@ export const TIERS = [{ p: 1.5, ms: 4, sh: 2048, b: 1 }, { p: 1, ms: 4, sh: 1024
       else { vec3 r = vec3( ( 1. - f.x ) * s0 + TAP( 0., -1. ) + f.x * s2, ( 1. - f.x ) * TAP( -1., 0. ) + s4 + f.x * TAP( 1., 0. ), ( 1. - f.x ) * s6 + TAP( 0., 1. ) + f.x * s8 ); shadow = ( ( 1. - f.y ) * r.x + r.y + f.y * r.z ) * .25; }
     ` + s.slice(b)).replace(t, 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowIntensity > 0.0;'); }
 
-const HITS = { barbarian: 'hit2', rogue: 'cut' };   // 영웅마다 때리는 소리가 다르다
 export class View {
   constructor(canvas, over) {
     this.cv = canvas; this.ov = over; this.ox = over.getContext('2d'); const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.12;
@@ -67,7 +66,7 @@ export class View {
   act(i, c, as = 1) {
     const o = this.pl[i]; if (!o) return; const H = HEROES[o.hero], mine0 = i === this.me, edge = o.edge > 0, col = mine0 ? c.k === 0 && edge ? 0xffe27a : H.color : PALE[i], x = c.x, z = c.z, a = c.a, mine = i === this.me; o.ang = a; o.lock = .3;
     if (c.k === 0) { o.edge = 0; const m = H.combo[c.s % H.combo.length], d = m.dur / as, big = c.s % 3 === 2, M = MO[m.mo], T = swingTime(d * m.hit, d); this.strike(o, m.mo, d * m.hit, d, (big ? 1.2 : 1) * (o.hero === 'mage' ? .7 : 1), col, mine ? 1 : .4); o.lock = d;
-      if (m.proj) { this.later(max(0, d * m.hit - .03), () => { play('cast', mine ? 1 : .5); this.fx.glow(o.x + sin(a) * 1.3, 1.3, o.z + cos(a) * 1.3, col, mine ? .6 : .35, .14, 1.4); }); }
+      if (m.proj) { this.later(max(0, d * m.hit - .03), () => { play(toned(o.hero, 'swing'), mine ? 1 : .5); this.fx.glow(o.x + sin(a) * 1.3, 1.3, o.z + cos(a) * 1.3, col, mine ? .6 : .35, .14, 1.4); }); }
       else { const dir = M.dir || 1, s = edge ? { ...m.shape, r: m.shape.r + .8 } : m.shape, soft = mine ? 1 : .4; this.later(T.T0, () => { const X = o.x, Z = o.z; if (s.t === 'circle') { this.fx.slash(X, Z, a, s.r, PI * .98, col, dir, 1.1, T.S * 1.6, soft); } else this.fx.slash(X, Z, a, s.r, s.arc * 1.15, col, dir, 1.1 + Math.abs(M.tilt) * .5, T.S * 1.6, soft * .8, M.tilt); play(big || o.hero === 'barbarian' ? 'swing2' : 'swing', mine ? 1 : .5); if (big) this.fx.smoke(X + sin(a) * 2, .2, Z + cos(a) * 2, 3, 0x8a7a6a, .8); }); } }
     else if (c.k <= 3) { const S = SKILLS[o.sk?.[c.k - 1]]; if (!S) return; o.lock = min(1, S.dur); if (S.mv !== 'spin') { const mo = BYCLIP[S.an]; if (mo) this.strike(o, mo, S.at, max(S.dur, S.at + .12), c.k === 3 ? 1.3 : 1.15, col, mine ? 1 : .4, true); else o.a.once(S.an, S.dur * 1.2, true); } if (S.snd) play(S.snd, mine ? 1 : .6);
       const FL = FLAIR[o.sk[c.k - 1]]; if (FL) { const fx = this.fx, soft = mine ? 1 : .35, run = f => { const d = fx.dim; fx.dim = soft; try { f(); } finally { fx.dim = d; } }; run(() => FL(fx, o, c, (t, f) => t <= 0 ? f() : this.later(t, () => run(f)))); }
@@ -122,13 +121,13 @@ export class View {
   event(ev, G) {
     const [k, a, b, c, d, e, f, g, h] = ev, fx = this.fx;
     switch (k) {
-      case 'd': { const v = this.en.get(a); if (!v) return; const mine = d === this.me, crit = c & 1, duo = c & 4, dot = c & 2; v.show = 3; const weak = c & 8; if (mine || duo) this.num(v.x, 2.2 * v.sc, v.z, b, duo ? '#8dffce' : weak ? '#7df0ff' : crit ? '#ffd23d' : dot ? '#ff9a50' : '#fff', duo ? 30 : weak ? 30 : crit ? 28 : dot ? 15 : 20, crit || duo || weak ? '!' : ''); if (dot) return; v.a.setFlash(1, .95, .85, .11, v.D.boss ? .3 : .8); v.sq = 1; if (mine) { const o = this.pl[d], q = o ? Math.atan2(v.x - o.x, v.z - o.z) : 0; fx.spark(v.x, 1.1 * v.sc, v.z, crit ? 11 : 5, crit ? 0xffd060 : 0xffeecc, crit ? 13 : 9, { a: q }); fx.glow(v.x, 1.1 * v.sc, v.z, crit ? 0xffd060 : 0xffffff, crit ? 1.2 : .7, .09, 1.5); } play(duo ? 'duo' : crit ? 'crit' : HITS[this.pl[d]?.hero] || 'hit', mine ? 1 : .4, 45); if (mine) { if (this.t - (this.hitT ?? -1) > .22) { this.hitT = this.t; this.hit = crit ? .035 : .016; } fx.kick(crit ? .14 : .06); } break; }
+      case 'd': { const v = this.en.get(a); if (!v) return; const mine = d === this.me, crit = c & 1, duo = c & 4, dot = c & 2; v.show = 3; const weak = c & 8; if (mine || duo) this.num(v.x, 2.2 * v.sc, v.z, b, duo ? '#8dffce' : weak ? '#7df0ff' : crit ? '#ffd23d' : dot ? '#ff9a50' : '#fff', duo ? 30 : weak ? 30 : crit ? 28 : dot ? 15 : 20, crit || duo || weak ? '!' : ''); if (dot) return; v.a.setFlash(1, .95, .85, .11, v.D.boss ? .3 : .8); v.sq = 1; if (mine) { const o = this.pl[d], q = o ? Math.atan2(v.x - o.x, v.z - o.z) : 0; fx.spark(v.x, 1.1 * v.sc, v.z, crit ? 11 : 5, crit ? 0xffd060 : 0xffeecc, crit ? 13 : 9, { a: q }); fx.glow(v.x, 1.1 * v.sc, v.z, crit ? 0xffd060 : 0xffffff, crit ? 1.2 : .7, .09, 1.5); } play(toned(this.pl[d]?.hero, duo ? 'duo' : crit ? 'crit' : 'hit'), mine ? 1 : .4, 45); if (mine) { if (this.t - (this.hitT ?? -1) > .22) { this.hitT = this.t; this.hit = crit ? .035 : .016; } fx.kick(crit ? .14 : .06); } break; }
       case 'k': { this.die(a, b, c, d, e); break; }
       case 'p': this.shot(a, b, c, d, e, f, g, h); break;
       case 'q': { const s = this.shots.get(a); if (!s) return; this.shots.delete(a); s.m.removeFromParent(); fx.spark(b, 1, c, 5, s.c, 6); fx.glow(b, 1, c, s.c, .8, .12, 1.4); break; }
       case 't': { const s = SHAPES[b], T = { circle: 0, cone: 1, line: 2, ring: 3 }[s]; this.tele.set(a, fx.decal({ t: T, x: c, z: d, a: e, r: f, w: g, arc: b === 3 ? g / f : g, c: FOEC, dur: h, add: false, tel: 1, al: b === 3 && f > 20 ? .5 : 1 })); break; }
       case 'u': { const t = this.tele.get(a); if (t) fx.drop(t); this.tele.delete(a); break; }
-      case 'x': { if (a === 'grave') { const m = propMesh('gravestone'); m.position.set(b, -1.4, c); m.scale.setScalar(1.15); this.scene.add(m); this.temps.push({ m, t: 0, d: 2 }); } if (a === 'fist') { const v = [...this.en.values()].find(v => v.D.boss); v?.a.throwAt?.(d | 0, b, c, (d % 1) * 10); break; } const s = fx.blast(a, b, c, d, e ? e - 1 === this.me ? 1 : 2 : 0); if (s) play(s, e && e - 1 !== this.me ? .55 : 1, 50); break; }
+      case 'x': { if (a === 'grave') { const m = propMesh('gravestone'); m.position.set(b, -1.4, c); m.scale.setScalar(1.15); this.scene.add(m); this.temps.push({ m, t: 0, d: 2 }); } if (a === 'fist') { const v = [...this.en.values()].find(v => v.D.boss); v?.a.throwAt?.(d | 0, b, c, (d % 1) * 10); break; } const s = fx.blast(a, b, c, d, e ? e - 1 === this.me ? 1 : 2 : 0); if (s) play(toned(this.pl[e - 1]?.hero, s), e && e - 1 !== this.me ? .55 : 1, 50); break; }
       case 'h': { const o = this.pl[a]; if (!o) return; o.a.setFlash(1, .25, .2, .2); if (a === this.me) { if (c) { play('block'); } else { this.hurt = 1; fx.kick(.4); play('hurt'); } } this.num(o.x, 2.5, o.z, '-' + b, c ? '#9fc8ff' : '#ff5a4a', a === this.me ? 22 : 16, ''); fx.spark(o.x, 1.2, o.z, 7, c ? 0x9fc8ff : 0xff5040, 8); break; }
       case 'g': { const o = this.pl[a]; if (o) { this.num(o.x, 2.6, o.z, '+' + b, '#7ef29a', 17, ''); if (b > 5) for (let i = 0; i < 8; i++) fx.add.add(o.x + (Math.random() - .5), .3, o.z + (Math.random() - .5), 0, 2 + Math.random(), 0, .7, .12, .02, .5, 2, .8, 1, 1); if (b > 5) play('heal', .7, 200); } break; }
       case 'l': fx.bolt(a, b, c, d); play('zap', .7, 60); break;

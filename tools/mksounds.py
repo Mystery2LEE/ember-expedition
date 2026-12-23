@@ -7,6 +7,7 @@ SR = 44100; OGA, LIB = sys.argv[1], sys.argv[2]; OUT = sys.argv[3] if len(sys.ar
 C150 = OGA + '/r*/150-combat-sound-effects/150gameeffectsounds/*/'; RPG = OGA + '/r*/rpg-sound-pack/rpg_sound_pack/RPG Sound Pack/*/'
 D = {'h': OGA + '/r*/37-hitspunches/*/hits/hit{}.mp3.flac', 'c': C150 + '{}*.wav', 'r': RPG + '{}.wav', 'npc': RPG + '*/{}.wav', 'sw': OGA + '/r*/battle-sound-effects/*/*/{}.wav', 'sh': OGA + '/r*/10-impactshield-blocks/*/impact.{}.ogg', 'cl': OGA + '/r*/20-sword-sound-effects-attacks-and-clashes/sword_clash*/sword_clash.{}.ogg',
      'db': OGA + '/r*/deep-bone-crackbreak-sfx/*/Deep Break {}.wav', 'wb': OGA + '/r*/fleshy-bone-breaksnap-sfx/*/Wet Break {}.wav', 'ic': OGA + '/r*/5-break-crunch-impacts/**/impactcrunch0{}.mp3.flac', 'dk': OGA + '/r*/3-dark-magic-spells/*/*/fout-0{}.flac', 'win': OGA + '/r*/victory-6/{}.mp3', 'mr': OGA + '/r*/cc0-deep-monster-roar/{}.wav',
+     'fs': OGA + '/r*/fire-staff-sound-effects/*/*/Wavs/LEGIT_FIR_Fire_Staff {}-Audio.wav', 'is': OGA + '/r*/ice-spells/icespells/{}.wav',
      'mus': OGA + '/mus/{}', 'kr': L + 'kenney_rpgaudio/Audio/{}.ogg', 'imp': L + 'kenney_impactsounds/Audio/impact{}.ogg', 'wm': L + '100-CC0-wood-metal-SFX/{}.ogg', 'bfh': L + '75-cc0-breaking-falling-hit-sfx/bfh1_{}.ogg', 'rp': L + '80-CC0-RPG-SFX/{}.ogg'}
 def load(k, ch=1):
     a, b = k.split(':'); p = sorted(glob.glob(D[a].replace('{}', glob.escape(b)), recursive=True)) or sorted(glob.glob(D[a].format(b))); assert p, k
@@ -38,6 +39,10 @@ S('cut', .17, *[[c(f'kr:{k}', .24, .02), c(f'h:{q}', .22, .01, .7)] for k, q in 
 i3 = lambda s, n: [f'imp:{s}_{q:03d}' for q in range(n)]
 S('hit_2', .2, *[c(q, .34) for q in i3('Punch_medium', 5)]); S('hit2_2', .25, *[c(q, .45) for q in i3('Punch_heavy', 4)]); S('crit_2', .29, *[[c(a, .5), c(b, .3, None, .7)] for a, b in zip(i3('Punch_heavy', 3), i3('Punch_medium', 3))]); S('cut_2', .17, *[c(q, .26) for q in i3('Punch_medium', 3)])
 S('hit_3', .17, *[c(k, .3, .015) for k in ('kr:knifeSlice', 'kr:knifeSlice2', 'kr:chop')]); S('hit2_3', .21, *[[c(f'sh:{q}', .4, .012), c('kr:chop', .3, .015, .6)] for q in (2, 7, 3)]); S('crit_3', .26, *[[c(f'cl:{q}', .6, .012, .6), c(f'h:{p}', .4, .012)] for q, p in ((4, '31'), (8, '25'), (2, '36'))]); S('cut_3', .16, c('kr:knifeSlice', .3, .02), c('kr:knifeSlice2', .3, .02), c('kr:drawKnife3', .3, .05))
+# ── 마법사: 마법탄을 쏘고 맞히는 소리. 1 불꽃(지팡이 불 마법), 2 비전, 3 얼음 ──
+S('mshot', .1, c('rp:spell_fire_01', .4), c('rp:spell_fire_06', .4), c('rp:spell_fire_04', .4)); S('mhit', .2, *[c(f'fs:{q}', .5, .03) for q in (8, 11, 20, 7)]); S('mcrit', .28, *[c(f'fs:{q}', .95, .05) for q in (1, 3)])
+S('mshot_2', .09, c('rp:spell_02', .3), c('r:magic1', .4)); S('mhit_2', .19, c('rp:spell_01', .45, .04), c('c:Ice Spell Impact 3', .5, .04), c('c:Water Spell Impact 2', .5, .04)); S('mcrit_2', .26, c('dk:2', .9, .1), c('dk:3', .9, .1))
+S('mshot_3', .09, c('rp:spell_02', .3), c('is:ice', .35)); S('mhit_3', .18, *[c(k, .45, .03) for k in ('c:Ice Spell Impact 5', 'c:Ice Spell Impact 1', 'is:ice')]); S('mcrit_3', .26, c('is:coldsnap', .8, .02), c('c:Ice Spell Impact 4', .9, .05))
 # ── 그 밖의 싸움 소리 ──
 S('bone', .19, c('db:9', .42, .02), c('db:10', .42, .03), c('ic:4', .42, .02), c('db:7', .45, .03))
 S('hurt', .25, c('h:07', .4, .02), c('h:20', .4, .02), c('h:26', .4, .02)); S('block', .22, *[c(f'sh:{q}', .5, .012) for q in (2, 8, 10)])

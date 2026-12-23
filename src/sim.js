@@ -228,7 +228,7 @@ export class World {
   hit(e, base, pi, o = {}) {
     if (e.hp <= 0 || (e.D.boss && e.st === 'spawn')) return; const p = this.players[pi], s = p.st; let d = base * (.93 + this.R() * .14), fl = 0, crit = o.crit;
     if (o.b) { // 기본 공격: 약점을 터뜨리고, Q 를 앞당기고, 영웅마다 다른 효과를 낸다
-      if (e.mk > 0) { d *= LINK.mark; e.mk = 0; fl |= 8; this.ev('x', 'weak', r2(e.x), r2(e.z), 1.4); }
+      if (e.mk > 0) { d *= LINK.mark; e.mk = 0; fl |= 8; this.ev('x', 'weak', r2(e.x), r2(e.z), 1.4, pi + 1); }
       if (p.sk[1] && this.time > p.cutAt) { p.cutAt = this.time + .2; this.ev('c', pi, LINK.cut); }
       if (p.hero === 'rogue' && Math.abs(angd(Math.atan2(p.x - e.x, p.z - e.z), e.a)) > 1.4) { crit = 1; d *= 1.25; }
       if (o.em) { e.em = Math.min(4, (e.em || 0) + 1); e.emt = 6; }
@@ -244,13 +244,13 @@ export class World {
     const ls = s.ls + (p.rage > 0 ? .03 : 0); if (ls && !p.down) { const v = Math.min(real * ls, p.lsq * p.st.maxhp); p.lsq -= v / p.st.maxhp; p.lsb = (p.lsb || 0) + v; if (p.lsb >= 2) { this.heal(p, p.lsb); p.lsb = 0; } } // 때리기만 해서 버틸 수 없게 1초에 최대 체력의 2%까지만 회복한다
     if (!o.dot && this.co) { // 협공
       e.lh[pi] = this.time; let m = -1; for (let i = 0; i < e.lh.length; i++) if (i !== pi && (m < 0 || e.lh[i] > e.lh[m])) m = i; // 가장 최근에 같은 적을 때린 동료
-      if (this.time - e.lh[m] < 2.2 && this.time > e.dcd && e.hp > 0) { e.dcd = this.time + 1.7; const a = this.players[m], v = Math.round((this.power(p) + this.power(a)) * .65 * (s.duo + a.st.duo) / 2); e.hp -= v; p.dealt += v / 2; a.dealt += v / 2; this.stats.duo++; this.ev('d', e.id, v, 4, pi); this.ev('x', 'duo', r2(e.x), r2(e.z), 1.6); p.ult = Math.min(1, p.ult + .012); a.ult = Math.min(1, a.ult + .012); } }
+      if (this.time - e.lh[m] < 2.2 && this.time > e.dcd && e.hp > 0) { e.dcd = this.time + 1.7; const a = this.players[m], v = Math.round((this.power(p) + this.power(a)) * .65 * (s.duo + a.st.duo) / 2); e.hp -= v; p.dealt += v / 2; a.dealt += v / 2; this.stats.duo++; this.ev('d', e.id, v, 4, pi); this.ev('x', 'duo', r2(e.x), r2(e.z), 1.6, pi + 1); p.ult = Math.min(1, p.ult + .012); a.ult = Math.min(1, a.ult + .012); } }
     if (!o.dot && !o.np) {
       if (s.burn) e.burn = { dps: s.burn * this.power(p), t: 3, pi, k: .5 };
       if (s.chill) { e.chl = 2.6; e.cha = s.chill; if (!e.D.boss && ++e.chs >= 5) { e.chs = 0; this.freeze(e, 1.3); } }
       if (s.chain && this.R() < .22) this.zap(e, pi, s.chain);
       if ((fl & 1) && p.hero === 'rogue' && s.h3) { const q = this.near(e.x, e.z, 9, e); if (q) for (let k = 0; k < s.h3; k++) this.shoot(pi, 3, e.x, e.z, Math.atan2(q.x - e.x, q.z - e.z) + (k - (s.h3 - 1) / 2) * .22, 26, .5, .45, this.power(p) * .6, { np: 1, skip: e.id }); }
-      if (s.exec && !e.D.boss && e.hp > 0 && e.hp / e.max < s.exec) { e.hp = 0; this.ev('x', 'exec', r2(e.x), r2(e.z), 1.4); }
+      if (s.exec && !e.D.boss && e.hp > 0 && e.hp / e.max < s.exec) { e.hp = 0; this.ev('x', 'exec', r2(e.x), r2(e.z), 1.4, pi + 1); }
     }
     if (o.slow) { e.chl = Math.max(e.chl, 2.2); e.cha = Math.max(e.cha || 0, o.slow); }
     if (o.kb && !e.D.boss) { const k = o.kb * (e.D.heavy || 1) * (e.af === 3 ? .35 : 1); e.kx = Math.sin(o.ang) * k * 2.4; e.kz = Math.cos(o.ang) * k * 2.4; }
@@ -282,7 +282,7 @@ export class World {
         else { const S = { ...c.shape, x, z, a: A.a }; if (edge > 1) S.r += .8; if (p.hero === 'barbarian') { let m = -1; for (const e of this.enemies) if (e.st !== 'spawn' && inShape(S, e.x, e.z, e.r)) m++; pw *= 1 + Math.min(.6, .12 * Math.max(0, m)); }
           const m = this.area(S, pw, i, { kb: c.kb, b: 1, stun: p.hero === 'knight' && end ? .5 : 0 }); if (p.hero === 'knight' && end && m && p.sh < 40) this.shield(p, 6);
           if (p.hero === 'knight' && end && s.h3) this.shoot(i, 4, x + fx, z + fz, A.a, 20, .7, 1.3, P() * (.7 + .4 * s.h3), { kb: 3, pierce: 99 }); }
-        if (end && s.shock) { const X = x + fx * 2.4, Z = z + fz * 2.4; this.after(.08, () => { this.ev('x', 'shock', r2(X), r2(Z), 3.4); this.area({ t: 'circle', x: X, z: Z, r: 3.4 }, P() * s.shock, i, { kb: 5, np: 1 }); }); }
+        if (end && s.shock) { const X = x + fx * 2.4, Z = z + fz * 2.4; this.after(.08, () => { this.ev('x', 'shock', r2(X), r2(Z), 3.4, i + 1); this.area({ t: 'circle', x: X, z: Z, r: 3.4 }, P() * s.shock, i, { kb: 5, np: 1 }); }); }
       });
     } else if (A.k >= 1 && A.k <= 3) {
       const n = A.k - 1, S = SKILLS[p.sk[n]]; if (!S) return; const ult = n === 2, l = p.sl[n];

@@ -1,5 +1,5 @@
 // 효과음과 음악은 모두 CC0 원본(src/sounds.js, src/music-*.js). 만드는 법은 tools/mksounds.py
-let ac, master, mus, sfx, tap; const last = {}, bufs = {}, turn = {}, songs = {}, voices = []; export const vol = { m: .8, b: .5 }; let kit = 1; const count = {};
+let ac, master, mus, sfx, tap; const last = {}, bufs = {}, turn = {}, songs = {}, voices = []; export const vol = { m: .8, b: .5 }; const count = {};
 const bytes = b => Uint8Array.from(atob(b), q => q.charCodeAt(0)).buffer;
 export function initAudio() {
   if (ac) { ac.resume(); return; } const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC();
@@ -10,12 +10,15 @@ export function initAudio() {
   setInterval(turntable, 250); turntable();
 }
 export const audioState = () => ({ state: ac?.state, live: voices.length, song: now?.k, songs: Object.keys(songs).filter(k => songs[k].duration), loaded: Object.fromEntries(Object.keys(bufs).map(k => [k, bufs[k].filter(Boolean).length])), ac, tap, count });
-export function setVol(m, b, k) { vol.m = m; vol.b = b; if (k) kit = k; if (ac) { master.gain.value = m; mus.gain.value = b; } }
+// 영웅마다 때리는 소리가 다르다. 마법사에게는 칼과 주먹 소리가 나지 않는다
+export const kits = { knight: 3, barbarian: 1, rogue: 1, mage: 1 }; const OWN = { barbarian: { hit: 'hit2' }, rogue: { hit: 'cut' }, mage: { hit: 'mhit', hit2: 'mhit', cut: 'mhit', crit: 'mcrit', duo: 'mcrit', swing: 'mshot', swing2: 'mshot' } };
+export function toned(hero, k) { const q = OWN[hero]?.[k] || k, n = q + '_' + kits[hero]; return bufs[n] ? n : q; }
+export function setVol(m, b) { vol.m = m; vol.b = b; if (ac) { master.gain.value = m; mus.gain.value = b; } }
 // 겹칠 때 남길 순서. 큰 숫자가 중요한 소리다
-const RANK = { hurt: 3, ult: 3, roar: 3, down: 3, win: 3, clear: 2, pick: 2, revive: 2, boom: 2, slam: 2, sword: 2, crit: 2, block: 2, swing: 0, spawn: 0, coin: 0, cast: 0, bone: 0 }, STILL = { pick: 1, clear: 1, win: 1, heal: 1, revive: 1, ready: 1, down: 1, ui: 1, no: 1 }, GAP = { hit: 65, hit2: 80, crit: 90, bone: 75, cut: 60, boom: 90, fireb: 110, ice: 140, zap: 120, slam: 110, dark: 140, blink: 140, coin: 70 };
+const RANK = { hurt: 3, ult: 3, roar: 3, down: 3, win: 3, clear: 2, pick: 2, revive: 2, boom: 2, slam: 2, sword: 2, crit: 2, mcrit: 2, block: 2, swing: 0, mshot: 0, spawn: 0, coin: 0, cast: 0, bone: 0 }, STILL = { pick: 1, clear: 1, win: 1, heal: 1, revive: 1, ready: 1, down: 1, ui: 1, no: 1 }, GAP = { hit: 65, hit2: 80, crit: 90, mhit: 80, mcrit: 110, bone: 75, cut: 60, boom: 90, fireb: 110, ice: 140, zap: 120, slam: 110, dark: 140, blink: 140, coin: 70 };
 export function play(k, v = 1, gap = 35) {
-  if (!ac || ac.state !== 'running') return; const B = ((kit > 1 && bufs[k + '_' + kit]) || bufs[k] || []).filter(Boolean); if (!B.length) return; const t = performance.now(); if (t - (last[k] || 0) < Math.max(gap, GAP[k] || 0)) return;
-  const rk = RANK[k] ?? 1; if (voices.length >= 14) { const w = voices.reduce((a, b) => (b.rk < a.rk ? b : a)); if (w.rk > rk || (w.rk === rk && rk < 2)) return; w.a.gain.setTargetAtTime(0, ac.currentTime, .02); voices.splice(voices.indexOf(w), 1); } last[k] = t; count[k] = (count[k] || 0) + 1;
+  if (!ac || ac.state !== 'running') return; const o = k.split('_')[0], B = (bufs[k] || []).filter(Boolean); if (!B.length) return; const t = performance.now(); if (t - (last[k] || 0) < Math.max(gap, GAP[o] || 0)) return;
+  const rk = RANK[o] ?? 1; if (voices.length >= 14) { const w = voices.reduce((a, b) => (b.rk < a.rk ? b : a)); if (w.rk > rk || (w.rk === rk && rk < 2)) return; w.a.gain.setTargetAtTime(0, ac.currentTime, .02); voices.splice(voices.indexOf(w), 1); } last[k] = t; count[k] = (count[k] || 0) + 1;
   // 방금 튼 것은 다시 고르지 않는다. 높이는 아주 조금만 바꾼다
   const i = turn[k] = ((turn[k] ?? -1) + 1 + (B.length > 2 ? Math.random() * (B.length - 1) | 0 : 0)) % B.length, s = ac.createBufferSource(), a = ac.createGain(), q = { a, rk }; s.buffer = B[i]; s.playbackRate.value = STILL[k] ? 1 : .97 + Math.random() * .06; a.gain.value = v; s.connect(a); a.connect(sfx); s.start(0, B[i].skip); voices.push(q); s.onended = () => { const j = voices.indexOf(q); if (j >= 0) voices.splice(j, 1); };
 }
