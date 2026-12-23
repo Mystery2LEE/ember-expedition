@@ -4,7 +4,7 @@
 
 ## 내려받기
 
-**[Windows용 zip 받기 (0.10.0, 28MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
+**[Windows용 zip 받기 (0.10.1, 37MB)](https://github.com/Mystery2LEE/ember-expedition/raw/download/EmberExpedition-Lite.zip)**
 
 압축을 모두 풀고 폴더 안의 exe를 두 번 클릭합니다. 파란 경고창이 뜨면 "추가 정보 → 실행"을 누릅니다. 파일은 `download` 브랜치에 있습니다.
 
@@ -45,5 +45,6 @@
 - 3D 모델과 동작: KayKit Adventurers, Skeletons, Dungeon Remastered, Halloween Bits (Kay Lousberg, CC0)
 - 3D 엔진: three.js 0.180 (MIT)
 - 연결: PeerJS (MIT), 앱: Electron (MIT), 글꼴: Do Hyeon, Black Han Sans, IBM Plex Sans KR (OFL)
-- 효과음: 공개 녹음(CC0)을 겹쳐 만든 것. 출처는 https://github.com/Robj1925/free-sfx-library 에 모인 Kenney, OpenGameArt 등의 CC0 묶음. 만드는 방법은 `tools/mksounds.py`
-- 음악: 코드로 합성
+- 효과음(모두 CC0): lentikula Spell Impacts, artisticdude RPG Sound Pack, Independent.nu 37 hits/punches, StarNinjas 칼과 방패 소리, Kenney Impact·RPG·Sci-fi Sounds, OpenGameArt 의 뼈·주문 묶음
+- 음악(모두 CC0): RandomMind Medieval(The Old Tower Inn, Battle, Victory Theme), Juhani Junkala JRPG Music Pack(Army Approaching, Apocalypse)
+- 원본을 자르고 크기를 맞추기만 했다. 만드는 방법은 `tools/mksounds.py`

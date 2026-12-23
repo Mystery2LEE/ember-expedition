@@ -27,6 +27,7 @@ export const TIERS = [{ p: 1.5, ms: 4, sh: 2048, b: 1 }, { p: 1, ms: 4, sh: 1024
       else { vec3 r = vec3( ( 1. - f.x ) * s0 + TAP( 0., -1. ) + f.x * s2, ( 1. - f.x ) * TAP( -1., 0. ) + s4 + f.x * TAP( 1., 0. ), ( 1. - f.x ) * s6 + TAP( 0., 1. ) + f.x * s8 ); shadow = ( ( 1. - f.y ) * r.x + r.y + f.y * r.z ) * .25; }
     ` + s.slice(b)).replace(t, 'bool frustumTest = inFrustum && shadowCoord.z <= 1.0 && shadowIntensity > 0.0;'); }
 
+const HITS = { barbarian: 'hit2', rogue: 'cut' };   // 영웅마다 때리는 소리가 다르다
 export class View {
   constructor(canvas, over) {
     this.cv = canvas; this.ov = over; this.ox = over.getContext('2d'); const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; r.toneMapping = THREE.NoToneMapping; r.toneMappingExposure = 1.12;
@@ -121,7 +122,7 @@ export class View {
   event(ev, G) {
     const [k, a, b, c, d, e, f, g, h] = ev, fx = this.fx;
     switch (k) {
-      case 'd': { const v = this.en.get(a); if (!v) return; const mine = d === this.me, crit = c & 1, duo = c & 4, dot = c & 2; v.show = 3; const weak = c & 8; if (mine || duo) this.num(v.x, 2.2 * v.sc, v.z, b, duo ? '#8dffce' : weak ? '#7df0ff' : crit ? '#ffd23d' : dot ? '#ff9a50' : '#fff', duo ? 30 : weak ? 30 : crit ? 28 : dot ? 15 : 20, crit || duo || weak ? '!' : ''); if (dot) return; v.a.setFlash(1, .95, .85, .11, v.D.boss ? .3 : .8); v.sq = 1; if (mine) { const o = this.pl[d], q = o ? Math.atan2(v.x - o.x, v.z - o.z) : 0; fx.spark(v.x, 1.1 * v.sc, v.z, crit ? 11 : 5, crit ? 0xffd060 : 0xffeecc, crit ? 13 : 9, { a: q }); fx.glow(v.x, 1.1 * v.sc, v.z, crit ? 0xffd060 : 0xffffff, crit ? 1.2 : .7, .09, 1.5); } play(duo ? 'duo' : crit ? 'crit' : 'hit', mine ? .9 : .4, 45); if (mine) { if (this.t - (this.hitT ?? -1) > .22) { this.hitT = this.t; this.hit = crit ? .035 : .016; } fx.kick(crit ? .14 : .06); } break; }
+      case 'd': { const v = this.en.get(a); if (!v) return; const mine = d === this.me, crit = c & 1, duo = c & 4, dot = c & 2; v.show = 3; const weak = c & 8; if (mine || duo) this.num(v.x, 2.2 * v.sc, v.z, b, duo ? '#8dffce' : weak ? '#7df0ff' : crit ? '#ffd23d' : dot ? '#ff9a50' : '#fff', duo ? 30 : weak ? 30 : crit ? 28 : dot ? 15 : 20, crit || duo || weak ? '!' : ''); if (dot) return; v.a.setFlash(1, .95, .85, .11, v.D.boss ? .3 : .8); v.sq = 1; if (mine) { const o = this.pl[d], q = o ? Math.atan2(v.x - o.x, v.z - o.z) : 0; fx.spark(v.x, 1.1 * v.sc, v.z, crit ? 11 : 5, crit ? 0xffd060 : 0xffeecc, crit ? 13 : 9, { a: q }); fx.glow(v.x, 1.1 * v.sc, v.z, crit ? 0xffd060 : 0xffffff, crit ? 1.2 : .7, .09, 1.5); } play(duo ? 'duo' : crit ? 'crit' : HITS[this.pl[d]?.hero] || 'hit', mine ? 1 : .4, 45); if (mine) { if (this.t - (this.hitT ?? -1) > .22) { this.hitT = this.t; this.hit = crit ? .035 : .016; } fx.kick(crit ? .14 : .06); } break; }
       case 'k': { this.die(a, b, c, d, e); break; }
       case 'p': this.shot(a, b, c, d, e, f, g, h); break;
       case 'q': { const s = this.shots.get(a); if (!s) return; this.shots.delete(a); s.m.removeFromParent(); fx.spark(b, 1, c, 5, s.c, 6); fx.glow(b, 1, c, s.c, .8, .12, 1.4); break; }
