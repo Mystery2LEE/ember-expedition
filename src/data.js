@@ -38,9 +38,9 @@ export const HEROES = {
     hp: 130, atk: 28, speed: 1.03, diff: '보통',
     desc: '멀리서 불과 얼음을 던지는 화력 담당. 붙잡히면 약합니다.',
     combo: [
-      { mo: 'sliceR', dur: .36, hit: .4, mul: .95, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
-      { mo: 'sliceL', dur: .36, hit: .4, mul: .95, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
-      { mo: 'chop', dur: .56, hit: .42, mul: 1.7, kb: 6, proj: { spd: 28, r: .6, ttl: .75, k: 1, pierce: 3 } },
+      { mo: 'sliceR', dur: .52, hit: .4, mul: .7, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
+      { mo: 'sliceL', dur: .52, hit: .4, mul: .7, kb: 1.5, proj: { spd: 25, r: .45, ttl: .75, k: 0 } },
+      { mo: 'chop', dur: .74, hit: .42, mul: 1.2, kb: 6, proj: { spd: 28, r: .6, ttl: .75, k: 1, pierce: 3 } },
     ],
     h: ['갈래 주문', '기본 공격이 탄환을 더 발사합니다'],
   },
@@ -101,6 +101,8 @@ export const BOONS = {
   h1: { n: '벼린 기술', el: 'hero', sk: 0, d: l => `우클릭 기술 피해 +${35 * l}%, 범위 +${12 * l}%`, f: (s, l) => { s.h1 = l; } },
   h2: { n: '몸에 밴 기술', el: 'hero', sk: 1, d: l => `Q 기술 피해 +${25 * l}%, 재사용 대기 -${Math.round((1 - .88 ** l) * 100)}%`, f: (s, l) => { s.h2 = l; } },
   h3: { hero: 1, el: 'hero', max: 3 },
+  // 마법사가 기본 공격으로 싸우는 길을 고를 때만 세진다. 대신 기술이 약해진다
+  h4: { n: '속사 마도서', el: 'hero', only: 'mage', max: 3, d: l => `기본 공격 피해 +${25 * l}%, 공격 속도 +${12 * l}%. 대신 기술 피해 -${10 * l}%`, f: (s, l) => { s.bas += .25 * l; s.as += .12 * l; s.skd -= .1 * l; } },
   // 기술 전용 축복. 칸에 붙어 있어서 기술을 바꾸면 새 기술의 전용 축복으로 바뀐다. 글과 효과는 skills.js 의 up
   s0: { up: 1, el: 'skill', sk: 0, max: 3, f: (s, l) => { s.up[0] = l; } }, s1: { up: 1, el: 'skill', sk: 1, max: 3, f: (s, l) => { s.up[1] = l; } }, s2: { up: 1, el: 'skill', sk: 2, max: 3, f: (s, l) => { s.up[2] = l; } },
 };
@@ -148,7 +150,7 @@ export const emberGain = (n, meta = {}) => Math.round(n * (1 + mv(meta, 'em')));
 export function computeStats(hero, boons = {}, meta = {}) {
   const H = HEROES[hero];
   const s = { dmg: 1, as: 1, crit: .1, critd: 1.6, hp: 0, hpm: 1, dr: 1, ls: 0, shield: 0, regen: 0, thorn: 0, burn: 0, boom: 0, fdash: 0, chill: 0, shatter: 0, chain: 0,
-    cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0, up: [0, 0, 0] };
+    cdr: 1, ult: 1, ms: 1, dash: 0, gold: 1, greed: 0, duo: 1, bond: 0, revive: 0, echo: 0, exec: 0, shock: 0, h1: 0, h2: 0, h3: 0, bas: 1, skd: 1, up: [0, 0, 0] };
   if (hero === 'rogue') { s.crit = .18; s.dash = 1; }
   for (const id in boons) { const b = BOONS[id], l = boons[id]; if (!b || !l) continue; if (b.hero != null) s[id] = l; else b.f(s, l); }
   s.hp += mv(meta, 'hp'); s.dmg += mv(meta, 'at'); s.crit += mv(meta, 'cr'); s.as += mv(meta, 'as'); s.critd += mv(meta, 'cx'); s.cdr *= 1 - mv(meta, 'cd'); s.ult += mv(meta, 'ul'); s.dr *= 1 - mv(meta, 'df'); s.regen += mv(meta, 'hl'); s.ms += mv(meta, 'ms'); s.dash += mv(meta, 'ds');

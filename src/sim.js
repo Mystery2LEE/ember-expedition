@@ -36,7 +36,7 @@ export class World {
       rr: 1 + (p.meta?.rr || 0), self: Math.max(0, (p.meta?.rv || 0) + (players.length > 1 ? 0 : 1) - (this.heat >= 8 ? 1 : 0)), rage: 0, spin: 0, storm: 0, veil: 0, edge: 0, dz: 0, brace: 0, lsq: 0, cutAt: 0, qt: [0, 0], nohit: true, kills: 0, dealt: 0, downs: 0, remote: !!p.remote, gone: false, healed: false }));
     if (startRoom > 0) for (const p of this.players) LEARN.forEach((r, n) => { if (startRoom > r) { const c = skillsOf(p.hero, n); p.sk[n] = c[(this.R() * c.length) | 0]; p.sl[n] = 1; } }); // 도중부터 시작하는 시험용
     for (const p of this.players) { this.restat(p); // 첫 불씨: 고른 등급의 축복 하나로 시작한다
-      if (p.meta.sb) { const c = Object.keys(BOONS).filter(id => BOONS[id].hero == null && BOONS[id].sk == null && BOONS[id].el !== 'void' && (!BOONS[id].co || this.co)), id = c[(this.R() * c.length) | 0]; p.boons[id] = Math.min(boonMax(id), p.meta.sb); this.restat(p); }
+      if (p.meta.sb) { const c = Object.keys(BOONS).filter(id => BOONS[id].hero == null && !BOONS[id].only && BOONS[id].sk == null && BOONS[id].el !== 'void' && (!BOONS[id].co || this.co)), id = c[(this.R() * c.length) | 0]; p.boons[id] = Math.min(boonMax(id), p.meta.sb); this.restat(p); }
       p.hp = p.st.maxhp; }
     this.nextRoom(startRoom % ROOMS_PER_BIOME === ROOMS_PER_BIOME - 1 ? 'boss' : 'boon');
   }
@@ -145,7 +145,7 @@ export class World {
   }
   upCard(p) { const c = [0, 1, 2].filter(n => p.sk[n] && (p.boons['s' + n] || 0) < boonMax('s' + n)); return c.length ? { id: 's' + c[(this.R() * c.length) | 0], l: 1, r: 1 } : null; }
   rollOffer(p, n, luck, shop) {
-    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return !b.up && (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co) && (b.sk == null || (b.sk < 0 ? p.sk.some(Boolean) : p.sk[b.sk])); }), out = [];
+    const pool = Object.keys(BOONS).filter(id => { const b = BOONS[id]; return !b.up && (!b.only || b.only === p.hero) && (p.boons[id] || 0) < boonMax(id) && (!b.co || this.co) && (b.sk == null || (b.sk < 0 ? p.sk.some(Boolean) : p.sk[b.sk])); }), out = [];
     const u = this.upCard(p); if (u && this.R() < (shop ? .7 : .5)) { if (shop) { u.r = 1; u.c = shopPrice(1, this.room, this.co, p.meta); } out.push(u); } // 가진 기술의 전용 축복이 절반쯤 섞여 나온다
     while (out.length < n && pool.length) {
       const id = pool.splice((this.R() * pool.length) | 0, 1)[0], b = BOONS[id]; if (b.hero == null && b.el === 'void' && this.R() < .4 && pool.length > 4) continue;
@@ -233,7 +233,7 @@ export class World {
       if (p.sk[1] && this.time > p.cutAt) { p.cutAt = this.time + .2; this.ev('c', pi, LINK.cut); }
       if (p.hero === 'rogue' && Math.abs(angd(Math.atan2(p.x - e.x, p.z - e.z), e.a)) > 1.4) { crit = 1; d *= 1.25; }
       if (o.em) { e.em = Math.min(4, (e.em || 0) + 1); e.emt = 6; }
-      if (o.pop && e.em > 0) { const n = e.em, X = e.x, Z = e.z, pw = this.power(p) * .42 * n; e.em = 0; this.after(.05, () => { this.x('pop', X, Z, 2.6); this.area({ t: 'circle', x: X, z: Z, r: 2.6 }, pw, pi, { np: 1, kb: 3 }); }); }
+      if (o.pop && e.em > 0) { const n = e.em, X = e.x, Z = e.z, pw = this.power(p) * .3 * n * s.bas; e.em = 0; this.after(.05, () => { this.x('pop', X, Z, 2.6); this.area({ t: 'circle', x: X, z: Z, r: 2.6 }, pw, pi, { np: 1, kb: 3 }); }); }
     }
     if (o.q && !o.dot && e.hp > 0) e.mk = LINK.markT;
     if (e.tired > 0) d *= 1.3;
@@ -279,7 +279,7 @@ export class World {
     if (A.k === 0) {
       const c = H.combo[A.s % H.combo.length], end = A.s % 3 === 2, edge = p.edge > 0 ? LINK.edge : 1; p.edge = 0; if (p.hero === 'barbarian') p.brace = c.dur / (s.as * rage); const d = c.dur * c.hit / (s.as * rage);
       this.after(Math.max(.02, d - (p.remote ? .08 : 0)), () => {
-        if (p.down) return; let pw = P() * c.mul * edge; const x = p.x, z = p.z;
+        if (p.down) return; let pw = P() * c.mul * edge * s.bas; const x = p.x, z = p.z;
         if (c.proj) { const n = 1 + s.h3; for (let k = 0; k < n; k++) this.shoot(i, c.proj.k, x + fx * .9, z + fz * .9, A.a + (k - (n - 1) / 2) * .16, c.proj.spd, c.proj.ttl, c.proj.r, pw * (k ? .7 : 1), { kb: c.kb, pierce: c.proj.pierce || 0, b: 1, em: !end && !k, pop: end }); }
         else { const S = { ...c.shape, x, z, a: A.a }; if (edge > 1) S.r += .8; if (p.hero === 'barbarian') { let m = -1; for (const e of this.enemies) if (e.st !== 'spawn' && inShape(S, e.x, e.z, e.r)) m++; pw *= 1 + Math.min(.6, .12 * Math.max(0, m)); }
           const m = this.area(S, pw, i, { kb: c.kb, b: 1, stun: p.hero === 'knight' && end ? .5 : 0 }); if (p.hero === 'knight' && end && m && p.sh < 40) this.shield(p, 6);
@@ -290,7 +290,7 @@ export class World {
       const n = A.k - 1, S = SKILLS[p.sk[n]]; if (!S) return; const ult = n === 2, l = p.sl[n];
       if (ult) { if (p.ult < .999) return; p.ult = 0; this.ev('n', 'ult', i); if (s.echo) for (const q of this.players) if (q !== p) q.ult = Math.min(1, q.ult + s.echo); }
       if (S.inv) p.inv = Math.max(p.inv, S.inv);
-      S.run(n === 1 ? this.marking() : this, p, i, A, { P, m: S.mul * lvMul(l) * (1 + UPDMG * s.up[n]) * (n === 0 ? 1 + .35 * s.h1 : n === 1 ? 1 + .25 * s.h2 : 1), g: n === 0 ? 1 + .12 * s.h1 : 1, u: 1 + .2 * (l - 1), v: s.up[n], o: { ult: 1, np: 1 } });
+      S.run(n === 1 ? this.marking() : this, p, i, A, { P, m: S.mul * s.skd * lvMul(l) * (1 + UPDMG * s.up[n]) * (n === 0 ? 1 + .35 * s.h1 : n === 1 ? 1 + .25 * s.h2 : 1), g: n === 0 ? 1 + .12 * s.h1 : 1, u: 1 + .2 * (l - 1), v: s.up[n], o: { ult: 1, np: 1 } });
     } else if (A.k === 4) { p.inv = Math.max(p.inv, DASH.inv); p.edge = LINK.edgeT; p.dz = .36; if (s.fdash) { this.ev('x', 'boom', r2(A.x), r2(A.z), 2.8); this.area({ t: 'circle', x: A.x, z: A.z, r: 2.8 }, P() * s.fdash, i, { kb: 6, np: 1 }); } }
   }
   // Q 기술이 쓰는 규칙. 맞은 적에게 약점을 새긴다
