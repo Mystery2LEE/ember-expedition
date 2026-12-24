@@ -174,17 +174,41 @@ export const ENEMIES = {
   king: { i: 8, n: '잿불룡 이그나르', sub: '왕좌를 태우고 용이 된 왕', scale: 2.25, hp: 52000, speed: 4.4, r: 2.0, dmg: 27, gold: 300, boss: 1, heavy: 0 },
   hunter: { i: 11, n: '밤까마귀 벨카', sub: '묘원의 하늘을 뒤덮은 날개', scale: 2.1, hp: 14000, speed: 4.6, r: 1.6, dmg: 24, gold: 200, boss: 1, heavy: 0 },
   jarl: { i: 12, n: '서리 거수 할그림', sub: '빙산을 등에 진 매머드', scale: 2.15, hp: 30000, speed: 4.0, r: 2.0, dmg: 26, gold: 240, boss: 1, heavy: 0 },
+  // 구역마다 사는 적. 몸은 critters.js
+  bat: { i: 13, n: '비석 박쥐', scale: 1.05, hp: 40, speed: 5.4, r: .6, dmg: 11, gold: 4, cost: 2 },
+  coffin: { i: 14, n: '걷는 관', scale: 1.15, hp: 120, speed: 2.7, r: .8, dmg: 21, gold: 7, cost: 3, heavy: .4 },
+  rat: { i: 15, n: '창고 쥐', scale: 1.15, hp: 28, speed: 6.2, r: .5, dmg: 9, gold: 2, cost: .7 },
+  tome: { i: 16, n: '나는 장부', scale: 1.05, hp: 58, speed: 3.6, r: .6, dmg: 13, gold: 6, cost: 3, ranged: 1 },
+  gourd: { i: 17, n: '저주받은 호박', scale: 1.1, hp: 88, speed: 4.2, r: .7, dmg: 17, gold: 6, cost: 3 },
+  wisp: { i: 18, n: '도깨비불', scale: 1.1, hp: 52, speed: 4.2, r: .5, dmg: 13, gold: 6, cost: 3, ranged: 1 },
+  wolf: { i: 19, n: '서리 늑대', scale: 1.15, hp: 74, speed: 6.0, r: .7, dmg: 16, gold: 7, cost: 3 },
+  shard: { i: 20, n: '얼음 정령', scale: 1.15, hp: 72, speed: 3.2, r: .6, dmg: 16, gold: 8, cost: 4, ranged: 1 },
+  slag: { i: 21, n: '용암 덩이', scale: 1.15, hp: 98, speed: 3.9, r: .75, dmg: 16, gold: 8, cost: 3 },
+  golem: { i: 22, n: '쇳덩이 일꾼', scale: 1.25, hp: 185, speed: 3.0, r: .9, dmg: 22, gold: 11, cost: 5, heavy: .3 },
+  // 구역마다 하나씩 더 있는 보스. 몸은 bosses2.js
+  pede: { i: 23, n: '뼈지네 오스카', sub: '이름을 잃고 서로를 붙든 뼈들', scale: 1.9, hp: 2700, speed: 4.4, r: 1.9, dmg: 23, gold: 120, boss: 1, heavy: 0 },
+  chest: { i: 24, n: '굶주린 궤짝 골로', sub: '창고를 통째로 삼킨 보물 상자', scale: 1.85, hp: 8200, speed: 3.8, r: 1.9, dmg: 25, gold: 160, boss: 1, heavy: 0 },
+  tree: { i: 25, n: '통곡하는 고목 브란', sub: '무덤마다 뿌리를 뻗은 나무', scale: 1.95, hp: 15500, speed: 2.9, r: 1.8, dmg: 28, gold: 200, boss: 1, heavy: 0 },
+  bell: { i: 26, n: '얼어붙은 종 칸티온', sub: '울리다 만 종소리', scale: 1.75, hp: 30000, speed: 3.6, r: 1.9, dmg: 26, gold: 240, boss: 1, heavy: 0 },
+  kiln: { i: 27, n: '걷는 용광로 무스펠', sub: '이름을 태우던 불의 배 속', scale: 1.9, hp: 52000, speed: 3.9, r: 2.0, dmg: 27, gold: 300, boss: 1, heavy: 0 },
 };
 export const ENEMY_LIST = Object.keys(ENEMIES).sort((a, b) => ENEMIES[a].i - ENEMIES[b].i);
 export const AFFIX = [null, { n: '불타는', c: 0xff6a1f }, { n: '재빠른', c: 0x7ff0ff }, { n: '거대한', c: 0xb478ff }];
 
 export const BIOMES = [
-  { id: 'crypt', n: '잠든 납골당', boss: 'keeper', pool: ['minion', 'minion', 'warrior', 'archer'], fog: 0x0b0e18, sky: 0x7f9be0, ground: 0x4a3a35, sun: 0xd2dcff, sunI: 1.5, torch: 0xff9c45, base: 0, tone: 0xd0d6ff, mote: [.5, .7, 1.2] },
-  { id: 'keep', n: '버려진 지하 창고', boss: 'necro', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, base: 1, tone: 0xffdcc6, mote: [.6, .5, .4] },
-  { id: 'grave', n: '망자의 묘원', boss: 'hunter', pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'stalker'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, base: 2, tone: 0xd6e4ea, mote: [.8, .42, .25] },
-  { id: 'frost', n: '얼어붙은 성당', boss: 'jarl', pool: ['minion', 'warrior', 'archer', 'hexer', 'hexer', 'stalker', 'mage'], fog: 0x0a1826, sky: 0xa6d4ff, ground: 0x4a6078, sun: 0xe2f3ff, sunI: 1.6, torch: 0x7fd4ff, base: 0, tint: [.72, .92, 1.16], tone: 0xc4dcff, mote: [1.1, 1.4, 1.7], snow: 1 },
-  { id: 'forge', n: '꺼지지 않는 용광로', boss: 'king', pool: ['minion', 'warrior', 'archer', 'bomber', 'cinder', 'cinder', 'stalker', 'hexer'], fog: 0x190806, sky: 0xc09a8c, ground: 0x4a2c26, sun: 0xffdcc4, sunI: 1.35, torch: 0xff5a1e, base: 0, tint: [.62, .5, .5], tone: 0xffe4d6, mote: [1.1, .38, .15], heat: 1 },
+  { id: 'crypt', n: '잠든 납골당', bosses: ['keeper', 'pede'], pool: ['minion', 'warrior', 'archer', 'bat', 'bat', 'coffin'], fog: 0x0b0e18, sky: 0x7f9be0, ground: 0x4a3a35, sun: 0xd2dcff, sunI: 1.5, torch: 0xff9c45, base: 0, tone: 0xd0d6ff, mote: [.5, .7, 1.2] },
+  { id: 'keep', n: '버려진 지하 창고', bosses: ['necro', 'chest'], pool: ['minion', 'warrior', 'archer', 'mage', 'bomber', 'rat', 'rat', 'rat', 'tome', 'tome'], fog: 0x120c0a, sky: 0xc99a7a, ground: 0x3d3547, sun: 0xffd3a1, sunI: 1.35, torch: 0xffa94f, base: 1, tone: 0xffdcc6, mote: [.6, .5, .4] },
+  { id: 'grave', n: '망자의 묘원', bosses: ['hunter', 'tree'], pool: ['warrior', 'archer', 'mage', 'bomber', 'stalker', 'gourd', 'gourd', 'wisp', 'wisp'], fog: 0x0c1412, sky: 0x9cb2c4, ground: 0x3b2f3f, sun: 0xd4e4ea, sunI: 1.5, torch: 0xff7a3a, base: 2, tone: 0xd6e4ea, mote: [.8, .42, .25] },
+  { id: 'frost', n: '얼어붙은 성당', bosses: ['jarl', 'bell'], pool: ['minion', 'warrior', 'hexer', 'hexer', 'stalker', 'wolf', 'wolf', 'wolf', 'shard', 'shard'], fog: 0x0a1826, sky: 0xa6d4ff, ground: 0x4a6078, sun: 0xe2f3ff, sunI: 1.6, torch: 0x7fd4ff, base: 0, tint: [.72, .92, 1.16], tone: 0xc4dcff, mote: [1.1, 1.4, 1.7], snow: 1 },
+  { id: 'forge', n: '꺼지지 않는 용광로', bosses: ['king', 'kiln'], pool: ['warrior', 'archer', 'bomber', 'cinder', 'cinder', 'stalker', 'slag', 'slag', 'golem', 'golem'], fog: 0x190806, sky: 0xc09a8c, ground: 0x4a2c26, sun: 0xffdcc4, sunI: 1.35, torch: 0xff5a1e, base: 0, tint: [.62, .5, .5], tone: 0xffe4d6, mote: [1.1, .38, .15], heat: 1 },
 ];
+// 보스가 큰 기술을 쓰며 다음 단계로 넘어가는 체력. 체력 막대의 눈금도 이 값을 쓴다
+export const PHASES = [.65, .3], SHOCK = { r: 5.5, wind: 1.25 };
+// 이번 원정에서 만날 보스. 씨앗만으로 정해지므로 손님도 같은 답을 얻는다
+export const bossMask = seed => Math.imul((seed >>> 0) + 7, 2654435761) >>> 27;
+export const bossOf = (seed, b) => BIOMES[b].bosses[bossMask(seed) >> b & 1];
+// 지난 원정과 다른 보스가 나올 씨앗을 고른다. 구역마다 네 번에 세 번은 바뀐다
+export const freshSeed = last => { let want = 0; for (let b = 0; b < BIOMES.length; b++) want |= (last == null ? Math.random() < .5 : (last >> b & 1) ^ (Math.random() < .75)) << b; for (;;) { const s = (Math.random() * 1e9) | 0; if (bossMask(s) === want) return s; } };
 export const ROOMS_PER_BIOME = 5; // 마지막 방이 보스
 export const TOTAL_ROOMS = BIOMES.length * ROOMS_PER_BIOME;
 export const DOORS = {

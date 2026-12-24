@@ -25,7 +25,7 @@ export function makeLevel(seed, biome, type, n = 1, one = false) { // one: ë³´ìŠ
     }
   }
   const ox = -(W - 1) * TILE / 2, oz = -(H - 1) * TILE / 2;
-  const L = { seed, biome, type, n, W, H, cell, ox, oz, solids: [], breaks: [], decor: [], doors: [], torches: [] };
+  const L = { boss: BIOMES[biome].bosses[0], seed, biome, type, n, W, H, cell, ox, oz, solids: [], breaks: [], decor: [], doors: [], torches: [] };
   L.isFloor = (x, z) => { const i = Math.round((x - ox) / TILE), j = Math.round((z - oz) / TILE); return j >= 0 && j < H && i >= 0 && i < W && !!cell[j][i]; };
   const mid = (W - 1) / 2;
   L.spawn = { x: ox + mid * TILE, z: oz + (H - 1) * TILE };

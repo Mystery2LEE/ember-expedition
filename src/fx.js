@@ -94,7 +94,7 @@ export class FX {
   blast(k, x, z, r, own = 0) { if (!own) return this.burst(k, x, z, r); const d = this.dim; this.dim = own === 2 ? .4 : 1; try { const s = this.burst(k, x, z, r); this.punch(k, x, z, r); return PSND[k] || s; } finally { this.dim = d; } }
   // 내 기술이 맞는 자리에 더하는 화려함
   punch(k, x, z, r) {
-    const L = (n, f) => { const e = { holyl: 17, voltl: 15, crackl: 12, firel: 23 }[k]; for (let i = 0; i < n; i++) { const q = (i + .6) / n * e; f(x + Math.sin(r) * q, z + Math.cos(r) * q, i); } };
+    const L = (n, f) => { const e = { holyl: 17, voltl: 15, crackl: 12, firel: 23, lance: 10, ray: 13 }[k]; for (let i = 0; i < n; i++) { const q = (i + .6) / n * e; f(x + Math.sin(r) * q, z + Math.cos(r) * q, i); } };
     switch (k) {
       case 'fire': case 'boom': case 'meteor2': this.star(x, z, r * 1.7, 0xffb050, .3); this.dome(x, z, r * 1.15, 0xff8a30, .38); this.pillar(x, z, r * 1.1, r * 2.2, 0xff9a40, .4); this.crack(x, z, r * .95, 0xff7a20, 1.8); this.streak(x, .8, z, 16, 0xffb050, 17); break;
       case 'slam': this.star(x, z, r * 1.5, 0xffd890, .3); this.dome(x, z, r * 1.05, 0xffcf80, .34); this.crack(x, z, r * 1.05, 0xffa840, 1.8); this.streak(x, .6, z, 14, 0xffcf80, 16); break;
@@ -106,6 +106,15 @@ export class FX {
       case 'cut': this.slash(x, z, r, 1.9, 1.5, 0x8affc4, R() < .5 ? 1 : -1, 1.1, .2, 1, R(-.5, .5)); this.glow(x, 1.1, z, 0xffffff, .9, .1, 1.4); break;
       case 'rain': this.pillar(x, z, .7, 7, 0x8affc4, .22, .9); this.star(x, z, r * 1.2, 0x8affc4, .2); break;
       case 'mark': this.pillar(x, z, .9, 4, 0xb070ff, .9, .7); break;
+      case 'holy': this.pillar(x, z, r * .8, r * 2.4, 0xffe6a0, .45); this.star(x, z, r * 1.7, 0xffe6a0, .3); this.dome(x, z, r, 0xffd070, .35); this.crack(x, z, r * .9, 0xffc850, 1.2); break;
+      case 'punch': this.star(x, z, r * 1.5, 0xffc070, .2); this.dome(x, z, r * .9, 0xffb060, .22, .7); break;
+      case 'stomp': for (let i = 0; i < 7; i++) { const a = i / 7 * TAU + R(.4); this.spike(x + Math.sin(a) * r * .75, z + Math.cos(a) * r * .75, R(.7, 1.2), 0xa88a70, a, .5, .6, 0); } this.crack(x, z, r, 0xff9a30, 1); break;
+      case 'fang': this.star(x, z, 2.4, 0x8af060, .24); for (const q of [-.5, .5]) this.slash(x, z, q, 1.6, 1.1, 0x8af060, q > 0 ? 1 : -1, 1.1, .2, 1, q); break;
+      case 'flash': this.star(x, z, r * 2, 0xfff6d8, .4); this.dome(x, z, r, 0xfff2c0, .4); this.pillar(x, z, 3, 7, 0xfff2c0, .35, .8); break;
+      case 'lance': L(4, (X, Z) => { this.star(X, Z, 2.2, 0xffe6a0, .2); this.streak(X, 1, Z, 3, 0xffe6a0, 9); }); break;
+      case 'ray': L(5, (X, Z) => { if (R() < .5) this.star(X, Z, 1.8, 0xa060ff, .16); this.streak(X, 1.1, Z, 1, 0xb890ff, 9); }); break;
+      case 'smite': break;
+      case 'icewall': for (let q = .3; q < 9; q += .55) this.spike(x + Math.sin(r) * q + R(-.25, .25), z + Math.cos(r) * q + R(-.25, .25), R(2, 3.1), 0x9fe2ff, R(TAU), R(.02, .16), 3.1, q * .012); break;
       case 'holyl': L(5, (X, Z) => this.dome(X, Z, 2, 0xffe6a0, .24, .5)); L(9, (X, Z) => this.streak(X, 1, Z, 3, 0xffe6a0, 12)); break;
       case 'voltl': L(5, (X, Z) => this.star(X, Z, 2.4, 0xffe66a, .22)); break;
       case 'firel': L(6, (X, Z) => { this.pillar(X, Z, 3, 5.5, 0xff8a30, .42); this.star(X, Z, 3.6, 0xffa040, .26); }); break;
@@ -130,6 +139,14 @@ export class FX {
       case 'half': for (let i = 0; i < 46; i++) { const X = x + R(-r, r), Z = z + R(-14, 14); this.fire(X, .4, Z, 3, 1.3, 5); } for (let i = 0; i < 5; i++) this.decal({ t: 5, x: x + R(-r, r) * .7, z: z + R(-10, 10), r: 4.5, c: 0x401000, dur: 2.5, add: false, a: R(6) }); this.light(x, 5, z, 0xff7020, 220, .5); this.kick(.7); return 'boom';
       case 'grave': ring(0xffd0a0, r, .3, 1); dust(12); rock(10, 0x6d6560); this.kick(.3); return 'slam';
       case 'grl': case 'sweep': { const L = k === 'grl' ? 8 : 20, c = k === 'grl' ? 0xff4a50 : 0xff5a18, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; this.beam(x, z, ex, ez, 1.5, c, .24, .5); this.beam(x, z, ex, ez, .4, 0xffffff, .16, .6); for (let i = 1; i < L; i += 1.7) { const X = x + Math.sin(r) * i, Z = z + Math.cos(r) * i; if (k === 'grl') this.deb.add(X, .2, Z, R(-2, 2), R(3, 7), R(-2, 2), R(.1, .24), 0x6d6560, .9); else this.fire(X, .3, Z, 1, .9, 1); } this.kick(.16); return k === 'grl' ? 'slam' : 'boom'; }
+      case 'holy': ring(0xffe09a, r * 1.1, .45, 2); this.spark(x, 1, z, 16, 0xffe6a0, 13); this.light(x, 3, z, 0xffe0a0, 60, .3); this.kick(.3); return 'boom';
+      case 'punch': ring(0xffc890, r, .2, 1.2); this.spark(x, 1.1, z, 10, 0xffd8a0, 12); this.kick(.14); return 'hit2';
+      case 'stomp': ring(0xffb878, r, .3, 1.2); dust(8); rock(5, 0x6d6560); this.kick(.16); return 'slam';
+      case 'fang': this.spark(x, 1.1, z, 9, 0x8af060, 9); return 'cut';
+      case 'flash': ring(0xfff6d8, r, .3, 1.8); this.spark(x, 1.4, z, 22, 0xfff2c0, 17); this.light(x, 3, z, 0xfff2d0, 80, .3); this.kick(.2); return 'crit';
+      // 보스가 힘을 모은다. r 초 뒤에 충격파가 터진다
+      case 'charge': { const n = Math.ceil(r / .12); for (let i = 0; i < n; i++) this.later?.push([i * .12, () => { for (let q = 0; q < 6; q++) { const a = R(TAU), d = R(5, 7.5); this.add.add(x + Math.sin(a) * d, R(.3, 2.4), z + Math.cos(a) * d, -Math.sin(a) * d * 2.4, 0, -Math.cos(a) * d * 2.4, .38, .2, .06, 2.4, .5, .25, .9, 0); } }]); this.light(x, 3, z, 0xff4a2a, 90, r); return 'dark'; }
+      case 'root': case 'roots': { const n = k === 'roots' ? 16 : 7; for (let i = 0; i < n; i++) { const a = k === 'roots' ? i / n * TAU : R(TAU), q = k === 'roots' ? r : R(r * .75); this.spike(x + Math.sin(a) * q, z + Math.cos(a) * q, k === 'roots' ? R(1.5, 2.3) : R(.9, 1.7), 0x6f5440, a, k === 'roots' ? -.3 : R(-.5, .5), .9, R(.05)); } dust(8); rock(6, 0x4a3a2c); this.kick(.2); return 'slam'; }
       case 'thorn': ring(0xff9a9a, r, .3); return 'hit2';
       case 'cry': ring(0x6fb4ff, r, .55); ring(0xffffff, r * .7, .4, 1); this.decal({ t: 8, x, z, r: r * .8, c: 0x6fb4ff, dur: .9, hdr: 1.4 }); this.light(x, 2, z, 0x6fb4ff, 60, .5); this.kick(.25); return 'cry';
       case 'nova': ring(r > 9 ? 0x6a8ae0 : 0x9fe4ff, r, .5, r > 9 ? .8 : 2); if (r <= 9) ring(0x5fb0ff, r * .75, .6); for (let i = 0; i < 40; i++) { const a = R(TAU), v = R(6, 16); this.add.add(x, .7, z, Math.sin(a) * v, R(0, 3), Math.cos(a) * v, R(.3, .7), .16, .04, 1, 2, 3, 1, 0, 3, 3); } this.light(x, 2, z, 0x80d0ff, 70, .5); this.kick(.25); return 'ice';
@@ -147,6 +164,10 @@ export class FX {
       case 'dark': ring(0xa050ff, r, .4, 1.8); for (let i = 0; i < 16; i++) { const a = R(TAU), q = R(r * .8); this.add.add(x + Math.sin(a) * q, .2, z + Math.cos(a) * q, 0, R(4, 9), 0, R(.25, .5), .2, .04, 1.2, .4, 2.4, 1, 0, 0, 1); } this.decal({ t: 5, x, z, r: r * .9, c: 0x200840, dur: 1.6, add: false }); this.light(x, 1.5, z, 0x9040ff, 40, .3); this.kick(.15); return 'dark';
       case 'blink': ring(0x9affc8, r, .35); this.smoke(x, 1, z, 9, 0x1c2a24, 1.3); this.spark(x, 1.2, z, 14, 0x9affc8, 8); return 'blink';
       case 'dash': dust(12); this.kick(.35); return 'dashb';
+      case 'lance': case 'ray': { const L = k === 'ray' ? 13 : 10, c = k === 'ray' ? 0x9a5cff : 0xffd070, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; this.beam(x, z, ex, ez, k === 'ray' ? 1.9 : 1.3, c, k === 'ray' ? .13 : .3, 1); this.beam(x, z, ex, ez, k === 'ray' ? .6 : .4, 0xffffff, k === 'ray' ? .11 : .24, 1.05); this.spark(ex, 1, ez, k === 'ray' ? 4 : 10, c, 9); if (k === 'lance') { this.pillars.add({ x: ex - Math.sin(r), z: ez - Math.cos(r), w: .7, h: 3.4, c, d: .75, al: .9 * this.dim }); this.kick(.14); } return k === 'ray' ? null : 'hit2'; }
+      case 'chain': for (const q of [-.42, 0, .42]) this.beam(x, z, x + Math.sin(r + q) * 9, z + Math.cos(r + q) * 9, .28, 0xffd070, .34, 1); return 'block';
+      case 'smite': this.slash(x, z, r, 5.2, 1.5, 0xffe6a0, R() < .5 ? 1 : -1, 1.1, .24, 1, .15); this.kick(.2); return 'hit2';
+      case 'icewall': this.kick(.25); this.light(x + Math.sin(r) * 4.5, 2, z + Math.cos(r) * 4.5, 0x8fdcff, 60, .4); return 'ice';
       case 'holyl': case 'voltl': { const L = k === 'holyl' ? 17 : 15, c = k === 'holyl' ? 0xffd070 : 0xffe45e, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; if (k === 'holyl') this.beam(x, z, ex, ez, 3.4, c, .2, .7); this.beam(x, z, ex, ez, k === 'holyl' ? 1.2 : .5, 0xffffff, .18, .8); if (k === 'voltl') for (let q = 0; q < 3; q++) this.bolt(x, z, ex, ez); for (let i = 1; i < L; i += 1.4) this.spark(x + Math.sin(r) * i, .8, z + Math.cos(r) * i, 2, c, 7); this.light(x + Math.sin(r) * 4, 2, z + Math.cos(r) * 4, c, 70, .25); this.kick(.2); return k === 'holyl' ? 'hit2' : 'zap'; }
       case 'beam': case 'firel': case 'icel': case 'crackl': { const L = k === 'crackl' ? 12 : k === 'icel' ? 17 : 23, c = k === 'icel' ? 0x7fd8ff : k === 'beam' ? 0xb060ff : k === 'firel' ? 0xff7020 : 0xffc890, ex = x + Math.sin(r) * L, ez = z + Math.cos(r) * L; if (k !== 'crackl') { this.beam(x, z, ex, ez, 2.6, c, .3, .5); this.beam(x, z, ex, ez, .8, 0xffffff, .22, .6); } for (let i = 0; i < L; i += .8) { const X = x + Math.sin(r) * i, Z = z + Math.cos(r) * i; if (k === 'beam') this.add.add(X, .3, Z, R(-1, 1), R(2, 7), R(-1, 1), R(.2, .5), .2, .03, 1.4, .5, 2.6, 1, 0); else if (k === 'firel') this.fire(X, .3, Z, 2, 1, 1.5); else { this.deb.add(X, .2, Z, R(-2, 2), R(4, 8), R(-2, 2), R(.12, .28), k === 'icel' ? 0xbfe6ff : 0x6d6560, 1); this.smoke(X, .3, Z, 1, k === 'icel' ? 0xa8d0e8 : 0x8a7a6a, 1); } } this.kick(.4); return k === 'icel' ? 'ice' : k === 'firel' ? 'boom' : k === 'beam' ? 'dark' : 'slam'; }
       case 'sword': case 'meteor': this.drops.push({ k, x, z, r, t: 0, own: this.dim < 1 ? 2 : 1, d: k === 'sword' ? .28 : .45 }); this.decal({ t: 0, x, z, r, c: 0x7fd8ff, dur: .45, al: .45 }); return null;
@@ -154,7 +175,9 @@ export class FX {
   }
   // 바닥에 남는 기운에서 피어오르는 입자
   pool(o) { this.pools.push(o); }
+  later = [];
   update(dt, onLand) {
+    for (let i = this.later.length - 1; i >= 0; i--) if ((this.later[i][0] -= dt) <= 0) this.later.splice(i, 1)[0][1]();
     for (const o of [...this.pools]) { if ((o.t -= dt) <= 0) { this.pools.splice(this.pools.indexOf(o), 1); continue; } if (Math.random() > dt * 26) continue; C.set(o.c); const a = R(TAU), q = Math.sqrt(R()) * o.r, X = o.x + Math.sin(a) * q, Z = o.z + Math.cos(a) * q, v = o.k === 3 ? -4 : 0; this.add.add(X, .25, Z, Math.sin(a) * v, R(.8, 2.4), Math.cos(a) * v, R(.5, 1), .15, .03, C.r * 2, C.g * 2, C.b * 2, .9, 1); }
     this.time += dt; this.add.update(dt); this.smk.update(dt); this.deb.upd(dt); this.pillars.update(dt); this.domes.update(dt); this.spikes.update(dt); this.shake = Math.max(0, this.shake - dt * 2.4);
     for (const d of [...this.dec]) { d.t += dt; const u = d.m.material.uniforms; u.uP.value = Math.min(1, d.t / d.dur); if (d.o.tel) { const k = Math.max(0, u.uP.value - .55) / .45; u.uA.value = d.o.al * this.mark * (.62 + .38 * k * k); } u.uTime.value = this.time; if (d.t >= d.dur) this.drop(d); }
@@ -162,5 +185,5 @@ export class FX {
     for (const l of this.lights) { const q = l.userData; q.t = Math.max(0, q.t - dt); l.intensity = q.i * (q.t / q.m) ** 2; }
     for (const p of [...this.drops]) { p.t += dt; onLand?.(p, dt); if (p.t >= p.d) { this.drops.splice(this.drops.indexOf(p), 1); } }
   }
-  clear() { this.pillars.clear(); this.domes.clear(); this.spikes.clear(); for (const d of [...this.dec]) this.drop(d); for (const p of this.drops) p.m?.removeFromParent(); this.drops.length = this.pools.length = 0; for (const s of [this.add, this.smk]) for (const q of s.d) q.life = 0; }
+  clear() { this.later.length = 0; this.pillars.clear(); this.domes.clear(); this.spikes.clear(); for (const d of [...this.dec]) this.drop(d); for (const p of this.drops) p.m?.removeFromParent(); this.drops.length = this.pools.length = 0; for (const s of [this.add, this.smk]) for (const q of s.d) q.life = 0; }
 }

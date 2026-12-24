@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from '../lib/jsm/loaders/GLTFLoader.js';
 import { mergeGeometries } from '../lib/jsm/utils/BufferGeometryUtils.js';
 import { BOSS } from './bosses.js';
+import { BOSS2 } from './bosses2.js';
+import { CRITTER } from './critters.js';
 import { MO, Strike, relax } from './motion.js';
 import { clone as skClone } from '../lib/jsm/utils/SkeletonUtils.js';
 
@@ -26,7 +28,7 @@ export async function loadAssets(onProg) {
   A.chars.sk_minion = proto(got.sk_minion, 'skel', null, [['handslotr', W('Skeleton_Blade')]]);
   A.chars.sk_minion_bomb = proto(got.sk_minion, 'skel', null, [['handslotr', W('smokebomb'), 2.6]]);
   A.chars.sk_warrior = proto(got.sk_warrior, 'skel', null, [['handslotr', W('Skeleton_Axe')], ['handslotl', W('Skeleton_Shield_Large_A')]]);
-  for (const id in BOSS) A.chars[id] = { boss: BOSS[id] };
+  for (const [id, boss] of Object.entries({ ...BOSS, ...BOSS2, ...CRITTER })) A.chars[id] = { boss };
   A.chars.sk_rogue = proto(got.sk_rogue, 'skel', null, [['handslotr', W('Skeleton_Crossbow')]]);
   A.chars.sk_stalker = proto(got.sk_rogue, 'skel', null, [['handslotr', W('dagger')], ['handslotl', W('dagger')]]);
   A.chars.sk_mage = proto(got.sk_mage, 'skel', null, [['handslotr', W('Skeleton_Staff')]]);

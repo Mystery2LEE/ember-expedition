@@ -1,5 +1,5 @@
 // 게임 규칙 본체. 화면·네트워크와 무관한 순수 계산이라 node 로도 돌릴 수 있다. 방장만 실행한다.
-import { HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE, PACE, UPDMG } from './data.js';
+import { PHASES, SHOCK, bossOf, HEROES, BOONS, ENEMIES, ENEMY_LIST, BIOMES, ROOMS_PER_BIOME, TOTAL_ROOMS, computeStats, boonMax, DEG, TAU, PR, SHOP, POTION, DASH, shopPrice, PARTY, META, LINK, GRACE, HEAT, BASE, PACE, UPDMG } from './data.js';
 import { SKILLS, SKILL_MAX, skillsOf, lvMul } from './skills.js';
 import { beforeBoss, makeLevel, collide, flowField, rng, seat, atDoor, DWELL } from './level.js';
 
@@ -23,6 +23,7 @@ export const EANIM = [
   ['Spawn_Ground', 1.0, 0], ['Idle_Combat', 0, 1], ['Walking_D_Skeletons', 0, 1], ['Running_C', 0, 1], ['1H_Melee_Attack_Chop', 1.25, 0], ['2H_Melee_Attack_Chop', 1.9, 0],
   ['2H_Ranged_Aiming', 0, 1], ['2H_Ranged_Shoot', .6, 0], ['Spellcast_Raise', 1.7, 0], ['Spellcast_Shoot', .9, 0], ['Hit_A', .45, 0], ['2H_Melee_Attack_Spinning', .5, 1],
   ['Taunt_Longer', 2.0, 0], ['1H_Melee_Attack_Jump_Chop', 1.35, 0], ['1H_Melee_Attack_Stab', .8, 0], ['Spellcast_Summon', 2.0, 0], ['2H_Melee_Attack_Slice', 1.7, 0], ['Fly', 0, 1],
+  ['Burrow', 0, 1],
 ];
 const r2 = v => Math.round(v * 100) / 100;
 
@@ -52,9 +53,9 @@ export class World {
   nextRoom(type) {
     this.room++; this.type = type; this.enemies = []; this.projs = []; this.q = []; this.zones = []; this.pend = []; this.broken = new Set(); this.doorT = 0; this.vote = -1; for (const p of this.players) p.go = -1; this.boss = null; this.ff = [];
     this.rs = (this.seed + this.room * 977) >>> 0;
-    this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size, beforeBoss(this.room)); this.wave = 0; this.waves = []; this.doors = null;
+    this.size = this.n; this.level = makeLevel(this.rs, this.biome, type, this.size, beforeBoss(this.room)); this.level.boss = bossOf(this.seed, this.biome); this.wave = 0; this.waves = []; this.doors = null;
     this.players.forEach((p, i) => {
-      Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.want = []; p.shop = null; p.healed = false; p.spin = p.storm = p.veil = 0; p.nohit = true; p.qt = [0, 0];
+      Object.assign(p, seat(this.level, i, this.players.length)); p.a = Math.PI; p.offer = null; p.want = []; p.shop = null; p.healed = false; p.spin = p.storm = p.veil = p.keen = 0; p.nohit = true; p.qt = [0, 0];
       if (p.st.shield) p.sh = Math.max(p.sh, p.st.shield);
     });
     this.phase = 'intro'; this.pt = .9;
@@ -107,7 +108,7 @@ export class World {
   }
   stepPhase(dt) {
     this.pt -= dt;
-    if (this.phase === 'intro') { if (this.pt <= 0) { this.phase = 'fight'; for (const p of this.alive) p.grace = Math.max(p.grace, GRACE.enter); if (this.type === 'boss') { this.boss = this.spawn(BIOMES[this.biome].boss, 0, -5); this.boss.a = 0; this.ev('n', 'boss'); } else this.spawnWave(); } }
+    if (this.phase === 'intro') { if (this.pt <= 0) { this.phase = 'fight'; for (const p of this.alive) p.grace = Math.max(p.grace, GRACE.enter); if (this.type === 'boss') { this.boss = this.spawn(this.level.boss, 0, -5); this.boss.a = 0; this.ev('n', 'boss'); } else this.spawnWave(); } }
     else if (this.phase === 'fight') {
       this.spawnLock = Math.max(0, (this.spawnLock || 0) - dt); if (this.spawnLock > 0) return;
       const n = this.enemies.length;
@@ -183,7 +184,7 @@ export class World {
   stepPlayers(dt) {
     for (const p of this.players) {
       if (p.gone) continue;
-      p.inv = Math.max(0, p.inv - dt); p.grace = Math.max(0, p.grace - dt); p.rage = Math.max(0, p.rage - dt); p.storm = Math.max(0, p.storm - dt); p.veil = Math.max(0, p.veil - dt); p.spin = Math.max(0, p.spin - dt); p.edge = Math.max(0, p.edge - dt); p.dz = Math.max(0, p.dz - dt); p.brace = Math.max(0, p.brace - dt); p.lsq = Math.min(.04, p.lsq + .02 * dt);
+      p.inv = Math.max(0, p.inv - dt); p.grace = Math.max(0, p.grace - dt); p.rage = Math.max(0, p.rage - dt); p.storm = Math.max(0, p.storm - dt); p.veil = Math.max(0, p.veil - dt); p.keen = Math.max(0, (p.keen || 0) - dt); p.spin = Math.max(0, p.spin - dt); p.edge = Math.max(0, p.edge - dt); p.dz = Math.max(0, p.dz - dt); p.brace = Math.max(0, p.brace - dt); p.lsq = Math.min(.04, p.lsq + .02 * dt);
       if (p.down) { const o = this.alive.find(q => hyp(q.x - p.x, q.z - p.z) < 2.6); p.rev = o ? p.rev + dt / 2.6 * (1 + .3 * (o.st.revive || 0)) : Math.max(0, p.rev - dt * .4); if (p.rev >= 1) this.raise(p, .4 + .1 * (o?.st.revive || 0)); }
     }
     if (!this.alive.length && this.phase !== 'over') { this.phase = 'over'; this.ev('n', 'over'); }
@@ -222,11 +223,11 @@ export class World {
   ticks(T, every, fn) { let n = 0; for (let t = every; t <= T + .001; t += every) { const q = n++; this.after(t, () => fn(q)); } }
   shield(p, n) { p.sh = Math.min(100, p.sh + Math.round(n)); }
   freezeIn(S, t) { for (const e of this.enemies) if (e.hp > 0 && e.st !== 'spawn' && inShape(S, e.x, e.z, e.r)) this.freeze(e, t); }
-  pull(x, z, r, v) { for (const e of this.enemies) { const d = hyp(e.x - x, e.z - z); if (d < r && d > 1 && !e.D.boss && e.st !== 'spawn') { e.kx = (x - e.x) / d * v * (e.D.heavy || 1); e.kz = (z - e.z) / d * v * (e.D.heavy || 1); } } }
+  pull(x, z, r, v, f) { for (const e of this.enemies) { if (f && !f(e)) continue; const d = hyp(e.x - x, e.z - z); if (d < r && d > 1 && !e.D.boss && e.st !== 'spawn') { e.kx = (x - e.x) / d * v * (e.D.heavy || 1); e.kz = (z - e.z) / d * v * (e.D.heavy || 1); } } }
   pick(x, z, r) { const c = this.enemies.filter(e => e.hp > 0 && e.st !== 'spawn' && hyp(e.x - x, e.z - z) < r); return c.length ? c[(this.R() * c.length) | 0] : null; }
 
   hit(e, base, pi, o = {}) {
-    if (e.hp <= 0 || (e.D.boss && e.st === 'spawn')) return; const p = this.players[pi], s = p.st; let d = base * (.93 + this.R() * .14), fl = 0, crit = o.crit;
+    if (e.hp <= 0 || (e.D.boss && e.st === 'spawn') || e.under) return; const p = this.players[pi], s = p.st; let d = base * (.93 + this.R() * .14), fl = 0, crit = o.crit;
     if (o.b) { // 기본 공격: 약점을 터뜨리고, Q 를 앞당기고, 영웅마다 다른 효과를 낸다
       if (e.mk > 0) { d *= LINK.mark; e.mk = 0; fl |= 8; this.ev('x', 'weak', r2(e.x), r2(e.z), 1.4, pi + 1); }
       if (p.sk[1] && this.time > p.cutAt) { p.cutAt = this.time + .2; this.ev('c', pi, LINK.cut); }
@@ -237,7 +238,7 @@ export class World {
     if (o.q && !o.dot && e.hp > 0) e.mk = LINK.markT;
     if (e.tired > 0) d *= 1.3;
     if (s.shatter && (e.frz > 0 || e.chl > 0)) d *= 1 + s.shatter;
-    if (!o.dot && (crit || this.R() < s.crit)) { d *= s.critd; fl |= 1; } if (o.dot) fl |= 2;
+    if (!o.dot && (crit || this.R() < s.crit + (p.keen > 0 ? .4 : 0))) { d *= s.critd; fl |= 1; } if (o.dot) fl |= 2;
     d = Math.max(1, Math.round(d)); const real = Math.min(d, e.hp); e.hp -= d; p.dealt += real;
     p.ult = Math.min(1, p.ult + (o.ult ? .15 : 1) * s.ult * (real / e.max) * (e.D.boss ? 2.6 : e.D.cost * .036 * (e.af ? 3 : 1)) * (this.co ? 1.15 : 1));
     this.ev('d', e.id, d, fl, pi);
@@ -266,6 +267,7 @@ export class World {
     this.gold(e.D.gold * (e.af ? 4 : 1), e.x, e.z); if (this.R() < (e.af ? .7 : .04)) this.heart(e.x, e.z);
     if (p.st.boom && !e.D.boss) { const x = e.x, z = e.z; this.after(.12, () => { this.ev('x', 'boom', r2(x), r2(z), 3.2); this.area({ t: 'circle', x, z, r: 3.2 }, this.power(p) * p.st.boom, pi, { kb: 4, np: 1 }); }); }
     if (e.t === 'bomber') { const s = { t: 'circle', x: e.x, z: e.z, r: 3 }; this.tele(null, s, .5); this.after(.5, () => { this.ev('x', 'bomb', r2(s.x), r2(s.z), s.r); this.area(s, e.dmg * 3.2, pi, { kb: 8, np: 1 }); this.strike(s, e.dmg * .8); }); }
+    if (e.t === 'coffin') this.spawn('minion', e.x, e.z); if (e.t === 'slag') { const s = { t: 'circle', x: e.x, z: e.z, r: 1.9 }; this.tele(null, s, .55); this.after(.55, () => { this.ev('x', 'bomb', r2(s.x), r2(s.z), s.r); this.zone(s.x, s.z, 1.8, 2.4, e.dmg * .3); }); }
     if (e.D.boss) { for (const o of [...this.enemies]) { o.hp = 0; this.kill(o, pi, 0); } }
   }
 
@@ -312,7 +314,7 @@ export class World {
 
   /* ───────── 적 ───────── */
   tele(e, s, t) { t *= this.hs; const id = this.tid++; this.ev('t', id, SHAPES.indexOf(s.t), r2(s.x), r2(s.z), r2(s.a || 0), r2(s.r), r2(s.t === 'cone' ? s.arc : s.w || 0), r2(t)); if (e) (e.tl || (e.tl = [])).push(id); return id; }
-  cancel(e) { if (e.tl?.length) { for (const id of e.tl) this.ev('u', id); e.tl = []; } }
+  cancel(e) { e.under = 0; if (e.tl?.length) { for (const id of e.tl) this.ev('u', id); e.tl = []; } }
   strike(s, dmg) { for (const p of this.players) if (!p.down && !p.gone && inShape(s, p.x, p.z, HURT)) this.hurt(p, dmg, { ...s }); }
   target(e) { let b = null, bd = 1e9; for (const p of this.alive) { let d = hyp(p.x - e.x, p.z - e.z) - (e.tg === p.i ? 1.5 : 0); if (p.storm > 0) d += 6; if (d < bd) { bd = d; b = p; } } if (b) e.tg = b.i; return b; }
   // 예고 → 타격
@@ -387,6 +389,55 @@ export class World {
     if (e.cd <= 0 && d < 8 && this.slots(e, 2)) { e.a = a; e.cd = 3 + this.R() * 1.4; const s = { t: 'circle', x: p.x, z: p.z, r: 2.1 }; this.swing(e, s, .85, 4, 1, { fx: 'bomb', then: () => this.zone(s.x, s.z, 2, 3, e.dmg * .3) }); }
     else if (d > 5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
   }
+  /* 구역마다 사는 적 */
+  // 비석 박쥐: 맴돌다가 짧게 내리꽂고 지나간다
+  bat(e, p, d, a, dt) {
+    if (e.cd <= 0 && d < 7 && d > 1.5 && this.slots(e, 2)) { e.a = a; e.cd = 2.1 + this.R(); this.swing(e, { t: 'line', x: e.x, z: e.z, a, r: 7.5, w: .7 }, .65, 14, 1, { rec: .5, then: () => { e.dash = { t: .22, a, v: 32 }; } }); }
+    else if (d > 5.5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
+  }
+  // 걷는 관: 앞으로 통째로 넘어진다. 부서지면 안에 있던 해골이 나온다
+  coffin(e, p, d, a, dt) {
+    if (d < 4.4 && e.cd <= 0 && this.slots(e, 3)) { e.a = a; e.cd = 2.6 + this.R(); this.swing(e, { t: 'line', x: e.x, z: e.z, a, r: 5 * (e.af === 3 ? 1.3 : 1), w: 1.1 }, .9, 5, 1.2, { rec: .9, fx: 'crack' }); }
+    else if (d < 3) this.circle(e, p, d, a, dt); else this.walk(e, p, d, a, dt, 1, 2);
+  }
+  // 창고 쥐: 떼로 몰려와 문다
+  rat(e, p, d, a, dt) {
+    if (d < 1.9 + e.r) { if (e.cd <= 0 && this.slots(e, 4)) { e.a = a; e.cd = 1.2 + this.R() * .9; this.swing(e, { t: 'cone', x: e.x, z: e.z, a, r: 2.2, arc: 38 * DEG }, .5, 4, 1, { rec: .35 }); } else this.circle(e, p, d, a, dt); }
+    else this.walk(e, p, d, a, dt);
+  }
+  // 나는 장부: 책장을 세 장 이어 날린다
+  tome(e, p, d, a, dt) {
+    if (e.cd <= 0 && d < 13 && this.slots(e, 2)) { const n = e.af ? 5 : 3; e.a = a; e.cd = 3 + this.R() * 1.4; e.st = 'wind'; e.wt = 1.1 + n * .22; this.play(e, 9); this.tele(e, { t: 'line', x: e.x, z: e.z, a, r: 11, w: .4 }, .75);
+      for (let k = 0; k < n; k++) this.after(.75 + k * .22, () => { if (e.st !== 'wind' || e.frz > 0) return; e.tl = []; const q = this.target(e); if (!q) return; e.a += Math.max(-.22, Math.min(.22, angd(Math.atan2(q.x - e.x, q.z - e.z), e.a))); this.shoot(FOE, 6, e.x + Math.sin(e.a) * .8, e.z + Math.cos(e.a) * .8, e.a, 12, 1.3, .28, e.dmg * .8); }, e); }
+    else if (d < 5.5) this.flee(e, p, d, a, dt); else if (d > 10.5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
+  }
+  // 한 번 뛰어 덮친다. 뛰기 전에 떨어질 자리가 보인다
+  pounce(e, p, r, wind, fx, dmg, then) { const X = p.x, Z = p.z, b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z)); e.a = b; this.swing(e, { t: 'circle', x: X, z: Z, r }, wind, 13, dmg, { rec: .6, fx, then }); this.after(wind - .3, () => { if (e.st === 'wind' && !(e.frz > 0)) e.dash = { t: .3, a: b, v: L / .3 }; }, e); }
+  gourd(e, p, d, a, dt) { if (e.cd <= 0 && d < 7.5 && this.slots(e, 2)) { e.cd = 2.5 + this.R(); this.pounce(e, p, 2.4 * (e.af === 3 ? 1.3 : 1), .9, 'crack', 1.1); } else if (d > 4) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt); }
+  // 용암 덩이: 내려앉은 자리가 잠시 탄다
+  slag(e, p, d, a, dt) { if (e.cd <= 0 && d < 6.5 && this.slots(e, 2)) { e.cd = 2.8 + this.R(); this.pounce(e, p, 2.1 * (e.af === 3 ? 1.3 : 1), .9, 'bomb', 1, () => this.zone(e.x, e.z, 1.8, 2.6, e.dmg * .3)); } else if (d > 3.5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt); }
+  // 도깨비불: 네 갈래로 불똥을 튀긴다. 다음번에는 비스듬히 튄다
+  wisp(e, p, d, a, dt) {
+    if (e.cd <= 0 && d < 9 && this.slots(e, 2)) { const n = e.af ? 8 : 4, o = a + ((e.tw = !e.tw) ? 0 : Math.PI / n); e.a = a; e.cd = 2.7 + this.R() * 1.2; e.st = 'wind'; e.wt = 1.2; this.play(e, 8); for (let k = 0; k < n; k++) this.tele(e, { t: 'line', x: e.x, z: e.z, a: o + k / n * TAU, r: 8, w: .32 }, .8); this.after(.8, () => { if (e.st !== 'wind' || e.frz > 0) return; e.tl = []; for (let k = 0; k < n; k++) this.shoot(FOE, 7, e.x, e.z, o + k / n * TAU, 9, 1.1, .3, e.dmg * .9); }, e); }
+    else if (d < 3.5) this.flee(e, p, d, a, dt); else if (d > 6.5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
+  }
+  // 서리 늑대: 달려들어 물고, 돌아서서 한 번 더 문다
+  wolf(e, p, d, a, dt) {
+    if (e.cd <= 0 && d < 8 && d > 2 && this.slots(e, 2)) { e.cd = 3 + this.R(); const go = n => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; this.swing(e, { t: 'line', x: e.x, z: e.z, a: b, r: 7.5, w: .8 }, n ? .7 : .6, 14, 1, { rec: .55, then: () => { e.dash = { t: .2, a: b, v: 34 }; if (n) this.after(.34, () => { if (e.st === 'wind' && !(e.frz > 0)) go(0); }, e); } }); }; go(1); }
+    else if (d > 6) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
+  }
+  // 얼음 정령: 얼음 가시가 땅을 달려온다
+  shard(e, p, d, a, dt) {
+    if (e.cd <= 0 && d < 12 && this.slots(e, 2)) { e.a = a; e.cd = 3.2 + this.R() * 1.3; e.st = 'wind'; e.wt = 1.5; this.play(e, 8); for (const b of e.af ? [-.4, 0, .4] : [0]) this.march(e, a + b, 6, 1.25, 'frost', .85, .13, .9); }
+    else if (d < 5.5) this.flee(e, p, d, a, dt); else if (d > 9.5) this.walk(e, p, d, a, dt); else this.circle(e, p, d, a, dt);
+  }
+  // 쇳덩이 일꾼: 느리지만 망치가 떨어지면 땅이 세 갈래로 터진다
+  golem(e, p, d, a, dt) {
+    if (d < 3.6 + e.r && e.cd <= 0 && this.slots(e, 2)) { e.a = a; e.cd = 3 + this.R(); const X = e.x + Math.sin(a) * 2.5, Z = e.z + Math.cos(a) * 2.5; this.swing(e, { t: 'circle', x: X, z: Z, r: 2.7 * (e.af === 3 ? 1.3 : 1) }, 1, 5, 1.2, { rec: .9, fx: 'slam', then: () => { for (const b of [-.6, 0, .6]) this.march(null, a + b, 3, 1.1, 'crack', .55, .12, e.dmg * .7, X, Z); } }); }
+    else if (d < 3) this.circle(e, p, d, a, dt); else this.walk(e, p, d, a, dt, 1, 2);
+  }
+  // 땅을 달려가는 작은 폭발들. e 가 있으면 그 적이 쓰러질 때 멈추고 dmg 는 배수, 없으면 dmg 는 피해량이다
+  march(e, a, n, r, fx, wind, gap, dmg, x = e.x, z = e.z) { for (let k = 1; k <= n; k++) this.after((k - 1) * gap, () => { const s = { t: 'circle', x: x + Math.sin(a) * k * r * 1.7, z: z + Math.cos(a) * k * r * 1.7, r }; if (!this.level.isFloor(s.x, s.z)) return; this.tele(null, s, wind); this.after(wind, () => { this.ev('x', fx, r2(s.x), r2(s.z), r); this.strike(s, e ? e.dmg * dmg : dmg); }, e); }, e); }
   separate() {
     const E = this.enemies; for (let i = 0; i < E.length; i++) { const a = E[i]; for (let j = i + 1; j < E.length; j++) { const b = E[j], dx = b.x - a.x, dz = b.z - a.z, m = a.r + b.r, d = hyp(dx, dz); if (d < m && d > .001) { const k = (m - d) / d * .4, wa = a.D.boss ? 0 : 1, wb = b.D.boss ? 0 : 1; a.x -= dx * k * wa; a.z -= dz * k * wa; b.x += dx * k * wb; b.z += dz * k * wb; } } }
   }
@@ -394,9 +445,9 @@ export class World {
   /* ───────── 보스 ───────── */
   bossAI(e, p, d, a, dt) {
     // 체력 65%, 30% 에서 단계가 오른다. 오를 때마다 그 보스만의 큰 기술(jarlS 등)로 시작한다
-    const ph = e.hp < e.max * .3 ? 3 : e.hp < e.max * .65 ? 2 : 1; if (ph > (e.pp || 1)) { e.pp = ph; e.ph = Math.max(e.ph, ph); e.sig = 1; e.tired = 0; e.st = 'wind'; e.wt = 2; this.play(e, 12); this.ev('n', 'phase', e.pp); this.after(.9, () => { this.ev('x', 'roar', r2(e.x), r2(e.z), 8); for (const q of this.players) if (hyp(q.x - e.x, q.z - e.z) < 5) this.hurt(q, e.dmg * .4); }, e); e.cd = 0; return; }
+    const ph = e.hp < e.max * PHASES[1] ? 3 : e.hp < e.max * PHASES[0] ? 2 : 1; if (ph > (e.pp || 1)) { e.pp = ph; e.ph = Math.max(e.ph, ph); e.sig = 1; e.tired = 0; e.st = 'wind'; e.wt = SHOCK.wind + 1; this.play(e, 12); this.ev('n', 'phase', e.pp); { const s = { t: 'circle', x: e.x, z: e.z, r: SHOCK.r }; this.tele(e, s, SHOCK.wind); this.ev('x', 'charge', r2(e.x), r2(e.z), r2(SHOCK.wind * this.hs)); this.after(SHOCK.wind, () => { e.tl = []; this.ev('x', 'roar', r2(s.x), r2(s.z), SHOCK.r); this.strike(s, e.dmg * .6); }, e); } e.cd = 0; return; }
     if (e.tired > 0) { e.tired -= dt; this.loop(e, 1); if (e.tired <= 0) e.cd = .5; return; }
-    if (e.cd > 0) { const far = e.t === 'necro' || e.t === 'hunter'; if (far && d < 7) this.flee(e, p, d, a, dt); else if (d > (far ? 13 : 4.2)) this.walk(e, p, d, a, dt, 1, e.t === 'king' ? 3 : 2); else { this.face(e, a, dt, 5); this.loop(e, 1); } return; }
+    if (e.cd > 0) { const far = e.t === 'necro' || e.t === 'hunter' || e.t === 'tree'; if (far && d < 7) this.flee(e, p, d, a, dt); else if (d > (far ? 13 : 4.2)) this.walk(e, p, d, a, dt, 1, e.t === 'king' || e.t === 'pede' ? 3 : 2); else { this.face(e, a, dt, 5); this.loop(e, 1); } return; }
     if (e.sig) { e.sig = 0; e.a = a; e.cd = Math.max(1.4, this[e.t + 'S'](e, p, d, a) || 0); return; }
     e.a = a; const n = this[e.t + 'P'].length; let k; do k = (this.R() * n) | 0; while (k === e.pat); e.pat = k; const gap = this[e.t + 'P'][k].call(this, e, p, d, a);
     if (gap == null) { e.cd = 0; return; } e.cd = Math.max(.8, gap * 1.2) * [1, .82, .62][e.ph - 1];
@@ -488,6 +539,82 @@ export class World {
     // 폭주: 벽에서 벽으로 들이받는다. 부딪히면 고드름이 떨어진다
     function (e) { this.rush(e, e.ph > 1 ? 3 : 2, 2.3, 17, { then: () => this.rain(e, e.ph > 1 ? 5 : 3, 2.1, .9, .1, .9, 'frost', 8) }); return 1; },
     function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 8); const o = this.R() * TAU; for (let w = 0; w < (e.ph > 1 ? 5 : 3); w++) this.after(.6 + w * .4, () => this.ring(e, 16, o + w * .196, 7.8, 8), e); return 1; },
+  ];
+  /* 구역마다 하나씩 더 있는 보스 */
+  // 땅속으로 파고들었다가 발밑에서 솟는다. 땅속에 있는 동안은 맞지 않는다
+  burrow(e, n, then) { e.st = 'wind'; e.wt = .7 + n * 1.65 + .5; const go = () => { this.play(e, 18); this.ev('x', 'crack', r2(e.x), r2(e.z), 2.6); this.after(.35, () => { e.under = 1; }, e); this.after(.6, () => { const q = this.alive[n % Math.max(1, this.alive.length)] || e, c = collide(this.level, { x: q.x, z: q.z }, 1.6, this.broken), s = { t: 'circle', x: c.x, z: c.z, r: 4 }; this.tele(null, s, .95); this.after(.95, () => { e.under = 0; e.x = s.x; e.z = s.z; e.a = this.R() * TAU; this.play(e, 12); this.ev('x', 'slam', r2(s.x), r2(s.z), 4); this.strike(s, e.dmg * 1.25); then?.(s); if (--n > 0) this.after(.35, go, e); else e.wt = .8; }, e); }, e); }; go(); }
+  // 뛰어올라 덮치기를 n 번
+  hops(e, n, r, fx, then) { e.st = 'wind'; e.wt = n * 1.45 + .4; const go = () => { const p = this.alive[n % Math.max(1, this.alive.length)]; if (!p) return; const X = p.x, Z = p.z, b = Math.atan2(X - e.x, Z - e.z), L = Math.max(0, hyp(X - e.x, Z - e.z) - .5), s = { t: 'circle', x: X, z: Z, r }; e.a = b; this.play(e, 13); this.tele(null, s, .95); this.after(.52, () => { e.dash = { t: .4, a: b, v: L / .4 }; }, e); this.after(.95, () => { this.ev('x', fx, r2(X), r2(Z), r); this.strike(s, e.dmg * 1.2); then?.(s, n); if (--n > 0) this.after(.4, go, e); }, e); }; go(); }
+  // 피자 조각처럼 나눈 자리를 번갈아 때린다. 터진 조각으로 옮겨 서면 산다
+  pie(e, k, n, T, fx, r = 17) { const o = this.R() * TAU, x = e.x, z = e.z; e.st = 'wind'; e.wt = n * T + 1.1; for (let w = 0; w < n; w++) this.after(w * T, () => { this.play(e, 8); const S = Array.from({ length: k }, (_, i) => ({ t: 'cone', x, z, a: o + (i + (w % 2) * .5) / k * TAU, r, arc: Math.PI / k / 2 - .02 })); S.forEach(s => this.tele(null, s, 1.05)); this.after(1.05, () => { this.play(e, 9); for (const s of S) for (const q of k < 3 ? [-.45, 0, .45] : [0]) this.ev('x', fx, r2(x), r2(z), r2(s.a + q)); for (const p of this.players) if (!p.down && !p.gone && hyp(p.x - x, p.z - z) < r) { const s = S.find(s => Math.abs(angd(Math.atan2(p.x - x, p.z - z), s.a)) < s.arc); if (s) this.hurt(p, e.dmg * 1.05, { ...s }); } }, e); }, e); }
+  // 뿌리 감옥: 둘레가 먼저 막히고, 이어서 안쪽이 터진다
+  cage(e, p) { const x = p.x, z = p.z, R = { t: 'ring', x, z, r: 6, w: 3.6 }, C = { t: 'circle', x, z, r: 4.3 }; this.tele(null, R, .9); this.after(.9, () => { this.ev('x', 'roots', r2(x), r2(z), 4.8); this.strike(R, e.dmg * .9); this.tele(null, C, 1.15); this.after(1.15, () => { this.ev('x', 'root', r2(x), r2(z), 4.3); this.strike(C, e.dmg * 1.2); }, e); }, e); }
+  // 바큇살처럼 돌아가는 줄기
+  wheel(e, arms, m, step, fx, r = 22, w = 1, T = .5) { const o = this.R() * TAU, x = e.x, z = e.z, k = this.R() < .5 ? 1 : -1; e.st = 'wind'; e.wt = 1.1 + m * T + .3; this.play(e, 8); for (let q = 0; q < m; q++) this.after(q * T, () => { if (q % 3 === 0) this.play(e, 9); for (let i = 0; i < arms; i++) { const s = { t: 'line', x, z, a: o + i / arms * TAU + q * step * k, r, w }; this.tele(null, s, 1); this.after(1, () => { this.ev('x', fx, r2(x), r2(z), r2(s.a)); this.strike(s, e.dmg * .95); }, e); } }, e); }
+
+  pedeS(e) { this.burrow(e, e.pp > 2 ? 4 : 3, s => this.ringAt(s, 10, 7.5, e.dmg * .6)); return 1.5; }
+  chestS(e) { this.pie(e, 4, e.pp > 2 ? 6 : 4, 1.15, 'soul'); if (e.pp > 2) this.rain(e, 8, 2.2, 1.05, .6, .9, 'bomb', 8); this.adds(e, Array(this.n * 2 + 1).fill('rat')); return 1.6; }
+  treeS(e) { e.st = 'wind'; e.wt = 4; this.play(e, 15); for (const p of this.alive) this.cage(e, p); const o = this.R() * TAU; for (let w = 0; w < (e.pp > 2 ? 3 : 2); w++) this.after(1.1 + w * .8, () => { for (let k = 0; k < 8; k++) this.march(e, o + (k + w * .5) / 8 * TAU, 7, 1.45, 'root', .9, .1, .95); }, e); return 1.6; }
+  bellS(e) { const h = e.pp > 2 ? 3 : 2; e.st = 'wind'; e.wt = h * 2.1 + 1.3; for (let k = 0; k < h; k++) this.after(k * 2.1, () => { this.play(e, 13); this.quakes(e, 5, .38); this.after(.9, () => this.ring(e, 14, k * .22, 6.5, 8), e); }, e); if (e.pp > 2) this.rain(e, 9, 2.2, 1.05, .55, .9, 'frost', 8); return 1.6; }
+  kilnS(e) { this.wheel(e, e.pp > 2 ? 5 : 4, e.pp > 2 ? 11 : 8, .23, 'firel', 24, 1.05, .52); this.rain(e, e.pp > 2 ? 9 : 5, 2.2, 1.1, .6, .9, 'fire', 8); return 1.6; }
+  pedeP = [
+    function (e) { this.burrow(e, e.ph > 1 ? 3 : 2, e.ph > 1 ? s => this.ringAt(s, 8, 7, e.dmg * .55) : null); return 1; },
+    // 뼛조각 소용돌이
+    function (e) { const m = e.ph > 1 ? 18 : 12, o = this.R() * TAU, k = this.R() < .5 ? 1 : -1, arms = e.ph > 1 ? 4 : 3; e.st = 'wind'; e.wt = 1 + m * .15; this.play(e, 12); for (let q = 0; q < m; q++) this.after(.8 + q * .15, () => { for (let i = 0; i < arms; i++) this.shoot(FOE, 6, e.x, e.z, o + i / arms * TAU + q * .27 * k, 7.5, 2.6, .3, e.dmg * .65); }, e); return 1; },
+    // 꿰뚫고 지나가기: 마디에서 뼈가 양옆으로 튄다
+    function (e) { this.rush(e, e.ph, 1.9, 3, { side: 6 }); return .9; },
+    // 세 번 물기
+    function (e, p, d) { if (d > 8) return null; const bite = k => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), L = Math.max(0, Math.min(4.5, hyp(q.x - e.x, q.z - e.z) - 3)); this.swing(e, { t: 'cone', x: e.x + Math.sin(b) * L, z: e.z + Math.cos(b) * L, a: b, r: 5.6, arc: 50 * DEG }, k ? .62 : .8, 16, 1, { rec: .4, then: () => { if (k < (e.ph > 1 ? 2 : 1)) this.after(.16, () => bite(k + 1), e); } }); e.a = b; e.dash = { t: .3, a: b, v: L / .3 }; }; bite(0); return .7; },
+    function (e, p, d, a) { e.st = 'wind'; e.wt = 2; this.play(e, 5); for (const b of e.ph > 1 ? [-.7, -.35, 0, .35, .7] : [-.5, 0, .5]) this.march(e, a + b, 7, 1.4, 'crack', .95, .1, .95); return .9; },
+    // 똬리: 안쪽과 바깥쪽을 번갈아 조인다
+    function (e) { const h = e.ph > 1 ? 3 : 2, x = e.x, z = e.z, f = this.R() < .5; e.st = 'wind'; e.wt = 1 + h * .9; this.play(e, 12); for (let k = 0; k < h; k++) { const s = (k % 2 === 0) === f ? { t: 'circle', x, z, r: 6 } : { t: 'ring', x, z, r: 13, w: 5.2 }; this.after(k * .9, () => { this.tele(null, s, 1); this.after(1, () => { this.ev('x', 'slam', r2(x), r2(z), s.t === 'ring' ? 12 : 6); this.strike(s, e.dmg * 1.1); }, e); }, e); } return .9; },
+  ];
+  chestP = [
+    function (e) { this.hops(e, e.ph > 1 ? 4 : 3, 3.8, 'slam', (s, k) => { if (e.ph > 1 && k % 2) this.ringAt(s, 8, 7, e.dmg * .55, 7); }); return .9; },
+    // 쇠사슬 혀: 길게 내지르고, 물러난 사람을 다시 노린다
+    function (e) { let n = e.ph > 1 ? 4 : 2; e.st = 'wind'; e.wt = n * 1.05 + .4; const go = () => { const q = this.alive[n % Math.max(1, this.alive.length)]; if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), s = { t: 'line', x: e.x, z: e.z, a: b, r: 15, w: .95 }; e.a = b; this.play(e, 12); this.tele(null, s, .8); this.after(.62, () => this.play(e, 7), e); this.after(.8, () => { this.ev('x', 'grl', r2(s.x), r2(s.z), r2(b)); this.strike(s, e.dmg * 1.1); if (--n > 0) this.after(.22, go, e); }, e); }; go(); return .8; },
+    // 삼킨 것 토해 내기
+    function (e, p, d, a) { const m = e.ph > 1 ? 26 : 16; e.st = 'wind'; e.wt = 1 + m * .07; this.play(e, 8); for (let w = -2; w <= 2; w++) this.tele(e, { t: 'line', x: e.x, z: e.z, a: a + w * .24, r: 10, w: .3 }, .8); for (let k = 0; k < m; k++) this.after(.8 + k * .07, () => { if (!k) e.tl = []; if (k % 6 === 0) this.play(e, 9); this.shoot(FOE, 7, e.x + Math.sin(a) * 1.5, e.z + Math.cos(a) * 1.5, a + (this.R() - .5) * 1.25, 8 + this.R() * 6, 2, .28, e.dmg * .6); }, e); return 1; },
+    function (e) { e.st = 'wind'; e.wt = 1.7; this.play(e, 8); this.rain(e, e.ph > 1 ? 12 : 8, 2.5, 1, .18, 1, 'bomb', 8); return 1; },
+    function (e) { this.pie(e, e.ph > 1 ? 4 : 3, e.ph > 1 ? 4 : 2, 1.25, 'soul'); return 1; },
+    function (e, p, d, a) { if (d > 7) return null; this.swing(e, { t: 'cone', x: e.x, z: e.z, a, r: 7, arc: 70 * DEG }, .8, 16, 1.25, { rec: .5, then: () => { if (e.ph > 1) this.after(.25, () => this.hops(e, 1, 4.2, 'slam'), e); } }); return .8; },
+    function (e) { if (this.enemies.length > 4 + this.n * 2) return null; e.st = 'wind'; e.wt = 1.5; this.play(e, 12); this.after(.8, () => this.adds(e, Array((e.ph > 1 ? 5 : 3) + this.n).fill('rat')), e); return 1.3; },
+  ];
+  treeP = [
+    // 달려오는 뿌리
+    function (e) { const m = e.ph > 1 ? 4 : 3; e.st = 'wind'; e.wt = m * .6 + 1; for (let w = 0; w < m; w++) this.after(w * .6, () => { this.play(e, 5); for (const q of this.alive) { const b = Math.atan2(q.x - e.x, q.z - e.z); e.a = b; for (const k of e.ph > 1 ? [-.3, .3] : [0]) this.march(e, b + (e.ph > 1 && w % 2 ? 0 : k), 10, 1.4, 'root', .9, .08, .95); } }, e); return .9; },
+    function (e) { e.st = 'wind'; e.wt = 2.8; this.play(e, 15); for (const p of this.alive) this.cage(e, p); if (e.ph > 1) this.after(1.2, () => this.rain(e, 5, 2.2, .95, .16, .9, 'root', 8), e); return .9; },
+    // 가지 휘두르기: 왼쪽, 오른쪽, 그리고 한 바퀴
+    function (e, p, d, a) { if (d > 9) return null; const go = k => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z) + (k === 0 ? .5 : k === 1 ? -.5 : 0); e.a = b; const s = k < 2 ? { t: 'cone', x: e.x, z: e.z, a: b, r: 9, arc: 80 * DEG } : { t: 'circle', x: e.x, z: e.z, r: 7.5 }; this.swing(e, s, k < 2 ? .8 : 1, k < 2 ? 16 : 5, 1.1, { rec: .5, fx: k < 2 ? null : 'root', then: () => { if (k < (e.ph > 1 ? 2 : 1)) this.after(.2, () => go(k + 1), e); } }); }; go(0); return .8; },
+    // 까마귀 떼가 줄지어 지나간다
+    function (e) { e.st = 'wind'; e.wt = 2.3; this.play(e, 12); const a = this.R() < .5 ? 0 : Math.PI / 2, n = a ? 7 : 9; this.after(.2, () => this.lanes(e, a, n, 4.6, 0, 1.05), e); this.after(1.2, () => this.lanes(e, a, n, 4.6, 2.3, .95), e); if (e.ph > 1) this.after(2.1, () => this.lanes(e, a ? 0 : Math.PI / 2, n, 4.6, 0, 1), e); return 1.2; },
+    function (e) { e.st = 'wind'; e.wt = 1.6; this.play(e, 8); this.rain(e, e.ph > 1 ? 12 : 8, 2.4, 1, .18, 1, 'root', 8); return 1; },
+    // 씨앗 터뜨리기
+    function (e) { const m = e.ph > 1 ? 4 : 2; e.st = 'wind'; e.wt = 1 + m * .5; this.play(e, 8); for (let w = 0; w < m; w++) this.after(.7 + w * .5, () => this.ring(e, 15, w * .21, 7.2, 7), e); return 1; },
+    function (e) { if (this.enemies.length > 2 + this.n * 2) return null; e.st = 'wind'; e.wt = 1.5; this.play(e, 15); const l = e.ph > 1 ? ['gourd', 'wisp'] : ['gourd']; for (let k = 1; k < this.n; k++) l.push('gourd'); this.after(.8, () => this.adds(e, l), e); return 1.3; },
+  ];
+  bellP = [
+    // 타종: 소리가 고리로 번진다. 지나간 안쪽으로 들어가면 산다
+    function (e) { e.st = 'wind'; e.wt = 3.3; this.play(e, 13); this.quakes(e, e.ph > 1 ? 6 : 4, .4); return .9; },
+    // 크게 흔들리기: 양쪽을 번갈아 덮친다
+    function (e) { this.pie(e, 2, e.ph > 1 ? 4 : 3, 1.2, 'chillb', 16); return .9; },
+    function (e) { e.st = 'wind'; e.wt = 1.7; this.play(e, 12); this.rain(e, e.ph > 1 ? 14 : 9, 2.5, 1, .17, 1, 'frost', 8); return 1; },
+    function (e) { const m = e.ph > 1 ? 5 : 3; e.st = 'wind'; e.wt = .9 + m * .45; this.play(e, 8); const o = this.R() * TAU; for (let w = 0; w < m; w++) this.after(.7 + w * .45, () => { const g = this.R() * TAU; for (let i = 0; i < 26; i++) { const a = o + i / 26 * TAU; if (Math.abs(angd(a, g)) > .42) this.shoot(FOE, 8, e.x, e.z, a, 7, 3, .3, e.dmg * .65); } }, e); return 1; },
+    // 떨어져 내리기
+    function (e) { this.hops(e, e.ph > 1 ? 3 : 2, 4.6, 'slam', s => { if (e.ph > 1) for (let i = 0; i < 6; i++) this.march(null, i / 6 * TAU, 3, 1.3, 'frost', .75, .12, e.dmg * .8, s.x + Math.sin(i / 6 * TAU) * 3, s.z + Math.cos(i / 6 * TAU) * 3); }); return .9; },
+    function (e) { this.wheel(e, 4, e.ph > 1 ? 6 : 4, .3, 'icel', 17, 1, .6); return .9; },
+    function (e) { if (this.enemies.length > 2 + this.n * 2) return null; e.st = 'wind'; e.wt = 1.5; this.play(e, 15); const l = e.ph > 1 ? ['shard', 'wolf'] : ['shard']; for (let k = 1; k < this.n; k++) l.push('wolf'); this.after(.8, () => this.adds(e, l), e); return 1.3; },
+  ];
+  kilnP = [
+    function (e) { this.wheel(e, e.ph > 1 ? 4 : 3, e.ph > 1 ? 7 : 5, .26, 'firel', 22, 1, .55); return .9; },
+    // 쇳물 붓기: 떨어진 자리가 오래 탄다
+    function (e) { const n = (e.ph > 1 ? 7 : 4) + this.n; e.st = 'wind'; e.wt = 1.9; this.play(e, 8); for (let k = 0; k < n; k++) this.after(.1 + k * .16, () => { const q = this.alive[k % Math.max(1, this.alive.length)]; if (!q) return; const o = this.R() * TAU, d = k < this.alive.length ? 0 : 3 + this.R() * 5, s = { t: 'circle', x: q.x + Math.sin(o) * d, z: q.z + Math.cos(o) * d, r: 2.4 }; this.tele(null, s, 1); this.after(1, () => { this.ev('x', 'fire', r2(s.x), r2(s.z), 2.4); this.strike(s, e.dmg); this.zone(s.x, s.z, 2.2, 4.5, e.dmg * .3); }, e); }, e); return .9; },
+    // 포격: 세 번에 나눠 부채꼴로
+    function (e) { const m = e.ph > 1 ? 5 : 3; e.st = 'wind'; e.wt = .9 + m * .5; for (let w = 0; w < m; w++) this.after(w * .5, () => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), n = 4 + w % 2; e.a = b; this.play(e, 7); for (let k = 0; k < n; k++) this.tele(e, { t: 'line', x: e.x, z: e.z, a: b + (k - (n - 1) / 2) * .26, r: 9, w: .32 }, .65); this.after(.65, () => { for (let k = 0; k < n; k++) this.shoot(FOE, 7, e.x + Math.sin(b) * 1.6, e.z + Math.cos(b) * 1.6, b + (k - (n - 1) / 2) * .26, 14, 1.8, .32, e.dmg * .8); }, e); }, e); return .9; },
+    function (e, p, d, a) { if (d > 7.5) return null; const go = k => { const q = this.target(e); if (!q) return; const b = Math.atan2(q.x - e.x, q.z - e.z), X = e.x + Math.sin(b) * 4, Z = e.z + Math.cos(b) * 4; e.a = b; this.swing(e, { t: 'circle', x: X, z: Z, r: 4.4 }, k ? .75 : .95, 5, 1.3, { rec: .5, fx: 'slam', then: () => { for (const c of [-.5, 0, .5]) this.march(null, b + c, 4, 1.3, 'bomb', .7, .12, e.dmg * .75, X, Z); if (k < (e.ph > 1 ? 1 : 0)) this.after(.25, () => go(k + 1), e); } }); }; go(0); return .8; },
+    function (e) { this.pie(e, 3, e.ph > 1 ? 5 : 3, 1.15, 'flame', 18); return .9; },
+    function (e) { this.rush(e, e.ph > 1 ? 3 : 2, 2.2, 3, { wind: .85, then: () => { const p = this.target(e); if (p) this.zone(p.x, p.z, 2.3, 3.5, e.dmg * .3); } }); return .9; },
+    function (e) { if (e.ph < 2) return null; this.halves(e, 3, 1.75); return 1; },
   ];
   // 깊은 구역일수록 방 하나의 잿불이 많다
   embers() { const done = this.room + (this.phase === 'win' ? 1 : 0); let v = 0; for (let r = 0; r < done; r++) v += 6 + 2 * ((r / ROOMS_PER_BIOME) | 0); for (let b = 0; b < this.stats.bosses; b++) v += 25 + b * 10; return Math.round((v + this.stats.elites * 5 + Math.min(60, this.stats.duo * .3) + (this.phase === 'win' ? 150 : 0)) * (1 + HEAT.em * this.heat)); }

@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from '../lib/jsm/utils/BufferGeometryUtils.js';
 const { sin, cos, max, min, exp, PI, abs } = Math, TAU = PI * 2, COL = new THREE.Color(), V = new THREE.Vector3(), M4 = new THREE.Matrix4(), EU = new THREE.Euler(), QU = new THREE.Quaternion(), SC = new THREE.Vector3();
 const hash = (x, y, z) => { const s = sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
-const K = (v, a = 0, b = 1) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
+export const K = (v, a = 0, b = 1) => { v = max(0, min(1, (v - a) / (b - a))); return v * v * (3 - 2 * v); };
 
 /* ───────── 조각 빚기 ───────── */
 export class Clay {
@@ -30,7 +30,7 @@ const GEO = {}; // 한 번 빚은 조각은 다시 쓴다
 
 /* ───────── 움직이는 몸. assets.js 의 Actor 와 같은 방법으로 다룬다 ───────── */
 const ANY = new Proxy({}, { get: () => ({ dur: 1 }), has: () => true });
-class Rig {
+export class Rig {
   constructor(id, mat) { this.id = id; this.root = new THREE.Group(); this.model = new THREE.Group(); this.root.add(this.model); this.mat = mat; this.u = mat.userData.u; this.clips = ANY; this.cur = {}; this.p = {}; this.ch = {}; this.t = Math.random() * 9; this.busy = 0; this.flash = 0; this.hpf = 1; this.thr = []; this.build(); this.reset(); }
   part(n, pr, x, y, z, f) { const o = new THREE.Group(); o.position.set(x, y, z); if (f) { let g = GEO[this.id + n]; if (!g) { const c = new Clay(); f(c); g = GEO[this.id + n] = c.done; } const m = new THREE.Mesh(g, this.mat); m.castShadow = m.receiveShadow = true; o.add(m); } (typeof pr === 'string' ? this.p[pr] : this.model).add(o); o.userData.h = o.position.clone(); return this.p[n] = o; }
   has() { return true; }
@@ -45,7 +45,7 @@ class Rig {
   flung(i, h) { const q = this.thr[i]; if (!q) return null; q.t += this.dt; const s = this.root.scale.x, dx = (q.x - this.root.position.x) / s, dz = (q.z - this.root.position.z) / s, a = this.root.rotation.y, lx = dx * cos(a) - dz * sin(a), lz = dx * sin(a) + dz * cos(a), f = q.t / q.d; if (q.t > q.d + .75) { this.thr[i] = null; return null; } const k = K(f, 0, .55), y = f < .72 ? h.y + (3.4 - h.y) * K(f, 0, .5) : f < 1 ? 3.4 - 3 * ((f - .72) / .28) ** 2 : .4 + (h.y - .4) * K(q.t - q.d, .4, .75), b = K(q.t - q.d, .4, .75), m = k * (1 - b); return V.set(h.x + (lx - h.x) * m, y, h.z + (lz - h.z) * m); }
   update(dt) {
     this.dt = dt; this.t += dt; this.at += dt; this.busy = max(0, this.busy - dt); if (this.flash > 0) { this.flash -= dt; this.u.uFlash.value.w = max(0, this.flash / this.flashT) * this.flashK; }
-    const n = this.act || 'Idle_Combat', p = this.at / this.ad, is = (...k) => k.some(q => n.includes(q)), A = { p, walk: this.to('walk', is('Walking', 'Running') ? 1 : 0, 8), spin: is('Spinning') ? 1 : 0, tired: this.to('tired', this.tired ? 1 : 0, 5), roar: is('Taunt') ? K(p, 0, .15) * (1 - K(p, .7, 1)) : 0, dead: is('Death') ? 1 : 0, fly: is('Fly') ? 1 : 0, aim: is('Aiming') ? 1 : 0, cast: is('Spellcast') ? K(p, 0, .3) * (1 - K(p, .75, 1)) : 0, born: is('Spawn') ? 1 - K(p, 0, 1) : 0 };
+    const n = this.act || 'Idle_Combat', p = this.at / this.ad, is = (...k) => k.some(q => n.includes(q)), A = { p, walk: this.to('walk', is('Walking', 'Running') ? 1 : 0, 8), spin: is('Spinning') ? 1 : 0, tired: this.to('tired', this.tired ? 1 : 0, 5), roar: is('Taunt') ? K(p, 0, .15) * (1 - K(p, .7, 1)) : 0, dead: is('Death') ? 1 : 0, fly: is('Fly') ? 1 : 0, sink: is('Burrow') ? 1 : 0, aim: is('Aiming') ? 1 : 0, cast: is('Spellcast') ? K(p, 0, .3) * (1 - K(p, .75, 1)) : 0, born: is('Spawn') ? 1 - K(p, 0, 1) : 0 };
     const env = (on, h) => on && p < 1.2 ? [p < h ? K(p, 0, h * .8) : max(0, 1 - (p - h) / .07), p < h ? 0 : p < h + .08 ? (p - h) / .08 : max(0, 1 - K(p, h + .2, 1))] : [0, 0];
     A.slam = env(is('2H_Melee_Attack_Chop'), .5); A.jump = env(is('Jump_Chop'), .7); A.sweep = env(is('Slice'), .44); A.stab = env(is('Stab'), 1); A.jab = env(is('1H_Melee_Attack_Chop'), .5); A.shot = env(is('_Shoot'), .3);
     A.up = max(A.slam[0], A.jump[0]); A.dn = max(A.slam[1], A.jump[1]); this.dead = A.dead ? min(1, (this.dead || 0) + dt / 1.1) : 0; this.hot = this.to('hot', this.hpf < .3 ? 1.9 : this.hpf < .65 ? 1.4 : 1, 2);
@@ -54,7 +54,7 @@ class Rig {
   glow(c, m) { this.gc = new THREE.Color(c); this.gm = m; }
   reset() { this.act = 'Idle_Combat'; this.at = 0; this.ad = 1; this.ch = {}; this.thr = []; this.dead = 0; this.hpf = 1; this.tired = 0; this.dt = 0; this.u.uDis.value = 0; this.u.uFlash.value.w = 0; this.u.uHeat.value = 0; this.u.uTint.value.set(1, 1, 1); this.root.rotation.set(0, 0, 0); this.root.scale.setScalar(1); this.root.visible = true; this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); }
 }
-const home = (o, v) => v ? o.position.copy(v) : o.position.copy(o.userData.h);
+export const home = (o, v) => v ? o.position.copy(v) : o.position.copy(o.userData.h);
 
 /* 묘지기 모르간: 묘지를 통째로 등에 진 돌 거인. 주먹은 몸에서 떨어져 떠 있다 */
 class Keeper extends Rig {

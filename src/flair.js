@@ -34,7 +34,7 @@ export function flairParts(scene) {
 }
 
 /* 기술을 쓰는 순간의 장면. f 효과, o 내 몸(움직이면 따라간다), c 행동(x,z,a,tx,tz), S 기술, w(초, 할 일) 미루기 */
-const GOLD = 0xffcf60, HOLY = 0xffe6a0, STEEL = 0x9fc4ff, FIRE = 0xff8a30, EMBER = 0xffb050, ICE = 0x8fdcff, VOID = 0xa060ff, VOLT = 0xffe66a, WIND = 0x3fe08a, SHADE = 0x2fb888, POISON = 0x8af060;
+const GOLD = 0xffcf60, HOLY = 0xffe6a0, STEEL = 0x9fc4ff, FIRE = 0xff8a30, EMBER = 0xffb050, ICE = 0x8fdcff, VOID = 0xa060ff, VOLT = 0xffe66a, WIND = 0x3fe08a, SHADE = 0x2fb888, POISON = 0x8af060, SPIRIT = 0xffa860, MOON = 0xb8e8ff;
 const ahead = (o, c, d) => [o.x + sin(c.a) * d, o.z + cos(c.a) * d];
 // 몸을 감고 도는 빛줄기
 const coil = (f, o, w, T, r, col, n = 2) => { for (let t = 0; t < T; t += .035) w(t, () => { for (let q = 0; q < n; q++) { const a = t * 15 + q / n * TAU, k = t / T; f.mote(o.x + sin(a) * r, .2 + 2.4 * k, o.z + cos(a) * r, 0, 1, 0, .32, .26, col); } }); };
@@ -91,4 +91,28 @@ export const FLAIR = {
   R9(f, o, c, w) { f.star(o.x, o.z, 6, WIND, .35); f.dome(o.x, o.z, 8, SHADE, .5); for (let t = .05; t < 2; t += .075) w(t, () => { const a = R(TAU), d = R(1, 6), X = o.x + sin(a) * d, Z = o.z + cos(a) * d; f.sweep(X, Z, R(TAU), R(1.8, 3.2), R(.8, 1.8), R() < .4 ? 0xb8ffd8 : WIND, R() < .5 ? 1 : -1, R(.6, 1.8), .2, 1.1, R(-.5, .5)); f.beam(o.x + sin(a + 2) * d, o.z + cos(a + 2) * d, X, Z, .13, WIND, .16, R(.6, 1.8)); }); },
   RA(f, o, c, w) { f.rune(c.tx, c.tz, 6, WIND, 2.8); w(.3, () => f.pillar(c.tx, c.tz, 8, 11, WIND, 2.4, .35)); },
   RB(f, o, c, w) { f.dome(o.x, o.z, 11, 0xc8b8ff, .7); f.rune(o.x, o.z, 10.5, 0xb8a8ff, 3.1); f.star(o.x, o.z, 6, 0xb8a0ff, .3); for (let t = .2; t < 2.9; t += .1) w(t, () => { const a = R(TAU), d = R(2, 10); f.mote(o.x + sin(a) * d, R(.4, 2.6), o.z + cos(a) * d, 0, 0, 0, .7, .13, 0xd8ccff); }); w(3, () => { f.star(o.x, o.z, 9, WIND, .35); f.dome(o.x, o.z, 11, WIND, .4); for (let q = 0; q < 6; q++) w(q * .04, () => f.sweep(o.x, o.z, q * 1.05, 4 + q * 1.3, 2.2, q % 2 ? 0xffffff : WIND, q % 2 ? 1 : -1,   .7 + q * .2, .24, .8, 0)); }); },
+
+  KC(f, o, c, w) { coil(f, o, w, .15, 1, HOLY); w(.16, () => { const [X, Z] = ahead(o, c, 1); f.star(X, Z, 2.6, HOLY, .2); f.streak(X, 1.1, Z, 16, HOLY, 20, c.a); }); },
+  KD(f, o, c, w) { for (let t = .08; t < .4; t += .05) w(t, () => { for (const q of [-.4, 0, .4]) { const r = 9 * (1 - (t - .08) / .36) + 1; f.mote(o.x + sin(c.a + q) * r, 1, o.z + cos(c.a + q) * r, -sin(c.a + q) * 16, 0, -cos(c.a + q) * 16, .25, .3, GOLD, 0); } }); w(.42, () => { const [X, Z] = ahead(o, c, 1.8); f.star(X, Z, 5, HOLY, .3); f.pillar(X, Z, 2.6, 6, HOLY, .4); f.crack(X, Z, 3.4, 0xffb040, 1.4); }); },
+  KE(f, o, c, w) { w(.12, () => { arcs(f, o, w, c, 4.4, HOLY, 3, .04, 1.5); f.star(...ahead(o, c, 2.4), 3.6, HOLY, .25); f.streak(o.x, 1, o.z, 22, HOLY, 18, c.a); }); },
+  KF(f, o, c, w) { f.dome(o.x, o.z, 3.6, STEEL, .4); f.star(o.x, o.z, 4, STEEL, .3); for (let t = .1; t < 5.1; t += .05) w(t, () => { for (let q = 0; q < 3; q++) { const a = t * 4.2 + q / 3 * TAU, X = o.x + sin(a) * 2.9, Z = o.z + cos(a) * 2.9; f.sweep(o.x, o.z, a - .25, 3, .32, STEEL, 1, 1, .16, 1.5, 0); f.glow(X, 1, Z, HOLY, .75, .12, 1.1); } }); },
+  KG(f, o, c, w) { f.pillar(c.x, c.z, 2.4, 9, HOLY, .5); f.rune(c.tx, c.tz, 6.5, HOLY, .8); w(.5, () => { f.pillar(c.tx, c.tz, 6, 12, HOLY, 1); f.dome(c.tx, c.tz, 7.4, HOLY, .6); f.star(c.tx, c.tz, 9, HOLY, .4); f.crack(c.tx, c.tz, 6.5, 0xffc850, 2.4); f.streak(c.tx, 1, c.tz, 44, HOLY, 21); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; w(.05 * i, () => f.pillar(c.tx + sin(a) * 5.4, c.tz + cos(a) * 5.4, 1, 5, GOLD, .7)); } }); },
+
+  BC(f, o, c, w) { for (let q = 0; q < 4; q++) w(.08 + q * .12, () => { const [X, Z] = ahead(o, c, 1.4); f.streak(X, 1.1, Z, q === 3 ? 18 : 8, EMBER, q === 3 ? 18 : 14, c.a); f.sweep(o.x, o.z, c.a + (q % 2 ? .3 : -.3), 2.8 + q * .3, .9, EMBER, q % 2 ? 1 : -1, 1.1, .16, 1, 0); }); },
+  BD(f, o, c, w) { w(.18, () => { const [X, Z] = ahead(o, c, 1.4); f.star(X, Z, 3.4, EMBER, .25); f.smoke(X, .4, Z, 8, 0x8a7a6a, 1.2, { v: 4, al: .4 }); lineSpikes(f, c, 5, .8, 0x9a7a60, .7); }); },
+  BE(f, o, c, w) { coil(f, o, w, .3, 1.2, EMBER); w(.12, () => { f.dome(o.x, o.z, 3.6, EMBER, .4); f.crack(o.x, o.z, 3.4, 0xff9a30, 1.6); }); for (let t = .2; t < 4; t += .1) w(t, () => f.rise(o.x, o.z, 1.2, 2, EMBER)); },
+  BF(f, o, c, w) { w(.2, () => { arcs(f, o, w, c, 3, 0xe8d8c0, 3, .05, 1.6); f.dome(o.x, o.z, 3, 0xe8d8c0, .35, .6); }); },
+  BG(f, o, c, w) { f.rune(o.x, o.z, 4.5, SPIRIT, 1.6); coil(f, o, w, .5, 1.3, SPIRIT, 3); w(.35, () => { f.pillar(o.x, o.z, 4, 9, SPIRIT, .8); f.dome(o.x, o.z, 5, SPIRIT, .5); f.star(o.x, o.z, 6, SPIRIT, .35); }); },
+
+  MC(f, o, c, w) { f.gather(...ahead(o, c, .9), 1.8, 14, VOID, 1.2); for (let t = .1; t < .8; t += .1) w(t, () => { const [X, Z] = ahead(o, { a: o.a ?? c.a }, 1); f.star(X, Z, 2 + R(1), VOID, .14); }); },
+  MD(f, o, c, w) { f.gather(...ahead(o, c, .9), 1.6, 10, FIRE, 1.2); for (let q = 0; q < 4; q++) w(.16 + q * .11, () => { const d = 2.4 + q * 2.3, X = c.x + sin(c.a) * d, Z = c.z + cos(c.a) * d; f.pillar(X, Z, 1.6 + q * .4, 3.5 + q, FIRE, .32); f.star(X, Z, 3 + q * .6, EMBER, .24); f.crack(X, Z, 1.8 + q * .3, 0xff7a20, 1.2); }); },
+  ME(f, o, c, w) { f.gather(...ahead(o, c, .9), 1.6, 10, ICE, 1.2); w(.2, () => { f.dome(c.tx, c.tz, 4, ICE, .4, .6); f.star(c.tx, c.tz, 5, ICE, .3); f.chill(c.tx, c.tz, 3, 10); }); },
+  MF(f, o, c, w) { f.gather(...ahead(o, c, .9), 2, 16, FIRE, 1.2); w(.2, () => { const [X, Z] = ahead(o, c, 1.2); f.star(X, Z, 4, FIRE, .28); f.pillar(X, Z, 2, 5, FIRE, .35); f.streak(X, 1.1, Z, 20, EMBER, 17, c.a); }); },
+  MG(f, o, c, w) { f.rune(c.tx, c.tz, 6.5, EMBER, 3.4); coil(f, o, w, .5, 1.2, FIRE, 3); for (let t = .4; t < 3.2; t += .1) w(t, () => { const k = (t - .4) / 2.8, r = 1 + k * 1.9, y = 2.6; f.glow(c.tx, y, c.tz, 0xffd070, r * 1.5, .16, 1.1); f.glow(c.tx, y, c.tz, FIRE, r * 2.7, .18, .55); f.fire(c.tx, y - .4, c.tz, 5, r * 1.6, 3 + k * 3); if (R() < .5) f.dome(c.tx, c.tz, 3 + k * 3.2, FIRE, .3, .3 + k * .4, 1); f.gather(c.tx, c.tz, 4 + k * 3, 3, EMBER); }); w(3.25, () => { f.star(c.tx, c.tz, 11, EMBER, .45); f.pillar(c.tx, c.tz, 7, 12, FIRE, .7); f.dome(c.tx, c.tz, 8, FIRE, .55); f.streak(c.tx, 1.4, c.tz, 48, EMBER, 23); }); },
+
+  RC(f, o, c, w) { w(.1, () => { const [X, Z] = ahead(o, c, .8); f.star(X, Z, 2.4, WIND, .2); f.sweep(o.x, o.z, c.a, 2.6, 1.3, WIND, 1, 1.1, .2, 1.1, 0); f.streak(X, 1, Z, 12, WIND, 16, c.a); }); },
+  RD(f, o, c, w) { w(.08, () => { for (const q of [-.35, .35]) f.sweep(o.x, o.z, c.a + q, 3.6, .8, POISON, q > 0 ? 1 : -1, 1.1, .2, 1.1, q); f.streak(...ahead(o, c, 1.4).toSpliced(1, 0, 1), 16, POISON, 13, c.a); }); },
+  RE(f, o, c, w) { for (let t = 0; t < .34; t += .04) w(t, () => { const k = t / .34; f.mote(c.x + (c.tx - c.x) * k, 1 + sin(k * Math.PI) * 2, c.z + (c.tz - c.z) * k, 0, 0, 0, .25, .3, 0xfff2c0, 0); }); },
+  RF(f, o, c, w) { f.dome(c.x, c.z, 2.4, SHADE, .4); f.smoke(c.x, .5, c.z, 8, 0x3a4a44, 1.2, { v: 3, al: .4 }); f.star(c.x, c.z, 3, SHADE, .25); for (let t = .2; t < 3.5; t += .25) w(t, () => { f.sweep(c.x, c.z, R(TAU), R(2.2, 3.4), 1.6, t * 4 % 2 | 0 ? 0xb8ffd8 : WIND, R() < .5 ? 1 : -1, R(.7, 1.4), .2, 1, R(-.3, .3)); }); },
+  RG(f, o, c, w) { f.rune(o.x, o.z, 3.4, MOON, 1.2); f.dome(o.x, o.z, 3.6, MOON, .4); for (let q = 0; q < 6; q++) w(.18 + q * .15, () => { f.sweep(o.x, o.z, (o.a ?? c.a) + (q % 2 ? .3 : -.3), 4.2, 1.7, q % 2 ? 0xffffff : MOON, q % 2 ? 1 : -1, 1.1, .24, 1.2, q % 2 ? .3 : -.3); f.streak(o.x, 1, o.z, 10, MOON, 18, o.a ?? c.a); }); },
 };

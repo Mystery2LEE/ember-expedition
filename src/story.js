@@ -3,7 +3,7 @@
 //   이름을 잃은 이들은 자기가 죽은 줄도 모르고 일어났다. 불을 지키려다 불을 통째로 삼킨 왕을, 네 사람이 찾아간다
 export const WHO = {
   n: ['', '#d9c8ac'], fire: ['화로', '#ff9a5a'], knight: ['기사', '#6fb4ff'], barbarian: ['야만전사', '#ff8a4a'], mage: ['마법사', '#b58bff'], rogue: ['도적', '#6de0a0'],
-  keeper: ['묘지기 모르간', '#ffb45a'], necro: ['사령술사 에레보스', '#c08bff'], hunter: ['밤까마귀 벨카', '#ff7a86'], jarl: ['서리 거수 할그림', '#8fdcff'], king: ['잿불룡 이그나르', '#ff7a3d'], shop: ['떠돌이 상인', '#ffd166'],
+  keeper: ['묘지기 모르간', '#ffb45a'], necro: ['사령술사 에레보스', '#c08bff'], hunter: ['밤까마귀 벨카', '#ff7a86'], jarl: ['서리 거수 할그림', '#8fdcff'], king: ['잿불룡 이그나르', '#ff7a3d'], pede: ['뼈지네 오스카', '#6cf0d8'], chest: ['굶주린 궤짝 골로', '#ffc23a'], tree: ['통곡하는 고목 브란', '#ff9a4a'], bell: ['얼어붙은 종 칸티온', '#9fe8ff'], kiln: ['걷는 용광로 무스펠', '#ff8a2a'], shop: ['떠돌이 상인', '#ffd166'],
 };
 export const PROLOGUE = [
   ['밤은 늘 문밖에 있었다.', '사람들은 산꼭대기에 큰 화로를 세웠고, 그 불이 타는 동안 밤은 들어오지 못했다.'],
@@ -25,6 +25,8 @@ export const BIOME = {
   forge: { first: [['n', '용광로는 비어 있는데 벽이 숨을 쉬듯 붉어진다.'], ['fire', '그가 가까이 있다. 내 나머지를 전부 품고서.']],
     knight: '폐하, 이번에는 문을 열러 왔습니다.', barbarian: '왕이고 용이고, 뜨거운 건 다 똑같이 식는다.', mage: '스승님은 불을 훔친 게 아니야. 숨긴 거지.', rogue: '훔친 사람은 나야. 그러니까 돌려주는 것도 내가 해야지.' },
 };
+// 이번 원정에서 기다리는 보스가 두 번째 보스일 때 화로가 하는 말
+const OMEN = { pede: '바닥 아래를 조심해라. 문 안에 남았던 이들이 서로 이어져 기어 다닌다.', chest: '여기 있던 것을 모두 삼킨 상자가 있다. 아직도 배가 고프다더군.', tree: '묘원의 고목이 뿌리를 뽑고 일어났다. 빈 무덤을 덮어 주려는 거다.', bell: '울리다 만 종이 스스로 걸어 다닌다. 마지막 한 번을 채우려고.', kiln: '왕이 떼어 버린 화로의 배가 이 안을 걷고 있다. 이름을 찾아서.' };
 // 보스: 첫 만남, 다시 만났을 때, 사연 있는 영웅의 말, 쓰러질 때
 export const BOSS = {
   keeper: { first: [['keeper', '누구냐. 여기 묻힐 이름이 있는가.'], ['keeper', '없다면 돌아가라. 나는 더는 빈 무덤을 팔 수 없다.']], again: ['또 왔구나. 무덤은 아직 비어 있다.', '너희 이름은 무엇이지. 잊기 전에 새겨야 한다.', '내 등의 비석이 무겁다. 누가 좀 내려 다오.'],
@@ -37,6 +39,16 @@ export const BOSS = {
     hero: ['barbarian', '할그림, 자장가는 내가 부른다. 도끼로 부르는 게 우리 식이지.'], end: [['jarl', '따뜻, 하다. 이제, 잔다.']] },
   king: { first: [['king', '돌아가라. 이 불은 내줄 수 없다.'], ['king', '내가 숨을 멈추면 세상의 마지막 불이 꺼진다.']], again: ['또 너희인가. 몇 번을 태워야 포기하겠나.', '잠들 수가 없다. 잠들면 불이 샌다.', '왕좌는 태웠다. 왕관도 곧 녹겠지. 그래도 불은 남긴다.'],
     hero: ['mage', '스승님, 혼자 들고 계시기엔 너무 무거웠잖아요.'], end: [['king', '나누어 든다고, 작아지지 않는 것이었나.']] },
+  pede: { first: [['n', '바닥 아래에서 수백 개의 뼈가 한꺼번에 움직인다.'], ['pede', '우리는, 우리다. 하나씩은, 잊혔다.']], again: ['또, 하나. 이리 와서, 이어져라.', '놓으면, 흩어진다. 놓지, 않는다.', '누구의, 손이었지. 누구의, 발이었지.'],
+    hero: ['knight', '성문 안에 남았던 사람들이다. 서로 손을 놓지 않은 거야.'], end: [['pede', '이제, 놓아도, 되는가.']] },
+  chest: { first: [['chest', '넣어라. 넣어라. 채워지지 않는다.'], ['chest', '이름도 삼켰다. 금보다 가벼웠다.']], again: ['비었다. 아직도 비었다.', '지난번에 흘린 것이 있더구나. 내가 먹었다.', '열쇠는 필요 없다. 늘 열려 있으니까.'],
+    hero: ['rogue', '잿불을 훔쳐 나오던 밤에 이 녀석 곁을 지났어. 그땐 상자인 줄만 알았지.'], end: [['chest', '아. 이제야, 배가 부르다.']] },
+  tree: { first: [['n', '바람이 없는데 가지가 흔들린다. 우는 소리가 난다.'], ['tree', '뿌리 밑이 텅 비었다. 내가 덮어 주던 아이들이 어디로 갔느냐.']], again: ['발소리가 무겁구나. 아이들의 발은 가벼웠는데.', '돌아온 줄 알았다. 또 너희였구나.', '잎이 지면 덮어 줄 것이 없다. 그래서 겨울이 싫다.'],
+    hero: ['barbarian', '울지 마라, 할멈. 다 데리고 돌아오겠다.'], end: [['tree', '그래. 여기 누워라. 모두, 잘 덮어 주마.']] },
+  bell: { first: [['n', '울리다 만 종소리가 얼음 속에서 떨고 있다.'], ['bell', '한 번 더. 한 번만 더 울리면, 모두 나올 수 있었다.']], again: ['들리는가. 아직 끝나지 않은 종소리다.', '열두 번을 쳐야 했다. 열한 번에서 얼었다.', '조용히. 마지막 한 번을 세는 중이다.'],
+    hero: ['knight', '피난 종이었다. 그 종이 멈춰서 나는 문을 닫았다.'], end: [['bell', '열둘. 이제, 모두 나왔다.']] },
+  kiln: { first: [['kiln', '이름을 넣어라. 불은 왕이 가져갔고, 내게는 허기만 남았다.'], ['fire', '저것은 내 배였다. 왕이 나를 떼어 낸 뒤로 혼자 걷고 있다.']], again: ['장작은 됐다. 이름을 다오.', '식지 않는다. 식을 수가 없다.', '하나 더. 하나만 더 태우면 겨울이 끝난다고 했다.'],
+    hero: ['mage', '매일 밤 내가 저 문을 열고 이름을 넣었어. 이번엔 닫을 차례야.'], end: [['kiln', '문을, 닫아 다오. 이제, 태우지 않겠다.']] },
 };
 export const SPRING = ['샘물에 별이 비친다. 하늘에는 별이 없는데도.', '누군가 먼저 다녀갔다. 물가에 꽃이 놓여 있다.', '물이 따뜻하다. 화로가 아직 살아 있다는 뜻이다.'];
 export const SHOP = ['장사는 계속해야지. 밤이라고 배가 안 고픈가.', '이름은 안 받네. 요즘 그걸 받는 곳은 다 망했거든.', '왕께서도 단골이셨지. 외상이 좀 남았다네.', '죽었다가 또 왔군. 단골 표시로 알겠네.'];
@@ -47,9 +59,15 @@ export const PAGES = {
   necro: ['두 번째 기록: 지운 줄', '서기 에레보스는 태운 이름을 모두 장부에 적었다. 언젠가 돌려줄 수 있도록. 이름이 만 개를 넘자 몸이 버티지 못했다. 그는 몸을 버리고 머리만 남겼다. 외우고 있는 사람이 하나는 있어야 했으니까.'],
   hunter: ['세 번째 기록: 닿지 못한 전갈', '왕의 마지막 전갈은 두 통이었다. 하나는 "문을 닫아라". 다른 하나는 "모두 나온 다음에". 벨카는 두 번째 전갈을 들고 돌아왔지만 문은 이미 닫혀 있었다.'],
   jarl: ['네 번째 기록: 산의 자장가', '할그림은 백 년에 한 번 산에서 내려와 화로를 식혔다. 불이 사람을 삼키지 않도록. 아이들은 그 등에 올라 눈을 뭉쳤다. 불이 사라진 뒤에도 그는 식힐 것을 찾아 걸었다. 마을이 다 얼 때까지.'],
+  pede: ['여섯 번째 기록: 놓지 않은 손', '성문이 닫힌 밤, 안에 남은 사람들은 서로 손을 잡고 한 줄로 섰다. 앞사람만 따라가면 나갈 수 있다고 누군가 말했다. 이름을 잃은 뒤에도 그 줄은 풀리지 않았다. 오스카는 맨 앞에 섰던 사람의 이름이다.'],
+  chest: ['일곱 번째 기록: 채워지지 않는 상자', '왕은 태우기 전의 이름들을 상자 하나에 모아 두었다. 불에 넣을 때마다 상자는 비었고, 다시 채워졌다. 어느 날 상자는 스스로 뚜껑을 열었다. 비어 있는 것이 무엇인지 알게 되었기 때문이다.'],
+  tree: ['여덟 번째 기록: 덮어 주는 나무', '묘원의 아이들 무덤가에는 고목 하나가 있었다. 가을마다 무덤 위로만 잎을 떨구었다. 무덤이 비던 날, 나무는 뿌리를 뽑고 일어나 아이들을 찾아 나섰다.'],
+  bell: ['아홉 번째 기록: 열두 번째 종', '성당의 종은 열두 번 울리기로 되어 있었다. 열두 번째가 울리면 문을 닫는다는 신호였다. 열한 번째에 성당이 얼어붙었다. 문은, 열두 번째를 기다리지 않고 닫혔다.'],
+  kiln: ['열 번째 기록: 버려진 배', '큰 화로에는 이름을 태우던 배가 따로 있었다. 왕은 불을 삼키기 전에 그것부터 떼어 냈다. 다시는 아무도 넣지 못하도록. 하지만 배고픔까지 떼어 낼 수는 없었다.'],
   king: ['다섯 번째 기록: 삼킨 불', '화로가 꺼지던 밤, 왕은 남은 불을 삼켰다. 훔친 것이 아니라 품은 것이었다. 사람의 몸으로는 하루도 버틸 수 없어서 그는 사람이기를 그만두었다. 그날부터 한 번도 잠들지 않았다.'],
 };
 // 완주했을 때. 공통 장면 다음에 내 영웅의 결말
+const KILN_END = ['용광로의 문이 닫힌다.', '안에서 타던 불길이 문틈으로 새어 나와 네 사람의 손에 한 줌씩 내려앉는다. 멀리서 용이 긴 숨을 내쉰다. 이제 혼자 지킬 필요가 없다는 듯이.'];
 export const ENDING = [['용이 숨을 내쉰다.', '삼켰던 불길이 쏟아져 나와 네 사람의 손에 한 줌씩 내려앉는다. 나누었는데도 작아지지 않는다.'], ['화로에 불이 붙는다.', '이번에는 이름을 태우지 않는다. 불 곁에 둘러앉아 서로의 이름을 부르는 것만으로 충분하다.']];
 export const EPILOGUE = {
   knight: ['기사의 결말: 열린 문', '기사는 성문의 빗장을 떼어 장작으로 넣었다. 그 뒤로 그 문은 한 번도 닫히지 않았다. 밤마다 문 앞에 서서, 돌아오는 이들의 이름을 하나씩 불렀다.'],
@@ -66,18 +84,19 @@ export class Tale {
   constructor(seen, hero, party, { say, open, save }) { Object.assign(this, { seen, hero, party, say, open, save, line: 0 }); }
   once(k) { if (this.seen[k]) return false; this.seen[k] = 1; this.save(); return true; }
   // 함께 하는 영웅 중 사연 있는 이가 있으면 그가 말한다
-  enter(room, type, biome) {
-    if (type === 'boss') return; const B = BIOME[biome.id]; if (room % 5 === 0) { const mine = [this.hero, B[this.hero]]; this.say(this.once('b_' + biome.id) ? [...B.first, mine] : [mine], 2.6); }
+  enter(room, type, biome, boss) {
+    if (type === 'boss') return; const B = BIOME[biome.id]; if (room % 5 === 0) { const mine = [this.hero, B[this.hero]]; const alt = OMEN[boss]; this.say(this.once('b_' + biome.id) ? alt ? [B.first[0], ['fire', alt], mine] : [...B.first, mine] : alt && this.once('o_' + boss) ? [['fire', alt]] : [mine], 2.6); }
     else if (type === 'shop') this.say([['shop', pick(SHOP)]], .8); else if (type === 'spring') this.say([['n', pick(SPRING)]], .8);
   }
   boss(id) { const B = BOSS[id]; if (!B) return; const h = B.hero[0], L = this.party.includes(h) ? [B.hero] : []; this.say(this.once('m_' + id) ? [...B.first, ...L] : [[id, pick(B.again)]], 2.4); }
   fell(id) { const B = BOSS[id]; if (!B) return; this.say(B.end, .6); if (this.once('p_' + id)) this.open(PAGES[id][0]); }
-  win(heat) { const e = this.once('e_' + this.hero), s = heat >= SECRET_HEAT && this.once('secret'); return { first: e, cards: [...ENDING, EPILOGUE[this.hero], ...(s ? [SECRET] : [])] }; }
+  win(heat, boss) { const e = this.once('e_' + this.hero), s = heat >= SECRET_HEAT && this.once('secret'); return { first: e, cards: [boss === 'kiln' ? KILN_END : ENDING[0], ENDING[1], EPILOGUE[this.hero], ...(s ? [SECRET] : [])] }; }
 }
 // 이야기 책에 보일 목록. 아직 못 본 것은 얻는 방법만 알려 준다
+const ORDER = ['keeper', 'necro', 'hunter', 'jarl', 'king', 'pede', 'chest', 'tree', 'bell', 'kiln'];
 export function book(seen) {
   const lock = (t, how) => ({ t, d: how, no: 1 });
-  return [...Object.entries(PAGES).map(([id, [t, d]], i) => seen['p_' + id] ? { t, d } : lock(t.split(':')[0], `${i + 1}번째 구역의 보스를 쓰러뜨리면 얻습니다`)),
+  return [...ORDER.map(id => [id, PAGES[id]]).map(([id, [t, d]], i) => seen['p_' + id] ? { t, d } : lock(t.split(':')[0], `${i % 5 + 1}번째 구역의 ${i < 5 ? '첫' : '두'} 번째 보스를 쓰러뜨리면 얻습니다`)),
     ...Object.entries(EPILOGUE).map(([h, [t, d]]) => seen['e_' + h] ? { t, d } : lock(t.split(':')[0], `${WHO[h][0]}로 원정을 끝까지 마치면 얻습니다`)),
     seen.secret ? { t: SECRET[0], d: SECRET[1] } : lock('숨은 기록', `시련 ${SECRET_HEAT} 이상에서 원정을 끝까지 마치면 얻습니다`)];
 }
